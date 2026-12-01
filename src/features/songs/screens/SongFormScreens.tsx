@@ -67,6 +67,7 @@ export function NewSongScreen() {
   return (
     <SongForm
       key={draft.version}
+      allowPhotoImport
       initialValue={draft.value}
       submitLabel="Salvar cifra"
       onSubmit={create}
