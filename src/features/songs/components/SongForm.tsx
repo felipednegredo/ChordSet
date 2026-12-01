@@ -16,11 +16,14 @@ import {
 } from '../../rhythm/pattern';
 import { getSongFormErrors, type SongFormErrors } from '../songValidation';
 
+import { PhotoImport } from './PhotoImport';
+
 export interface SongFormProps {
   initialValue: SongInput;
   submitLabel: string;
   onSubmit: (value: SongInput) => Promise<void>;
   /** Rendered above the fields (e.g. the web import card). */
+  allowPhotoImport?: boolean;
   header?: React.ReactNode;
   footer?: React.ReactNode;
 }
@@ -33,7 +36,14 @@ const CONTENT_PLACEHOLDER = `{title: Nome da música}
 
 — ou cole acordes em cima da letra —`;
 
-export function SongForm({ initialValue, submitLabel, onSubmit, header, footer }: SongFormProps) {
+export function SongForm({
+  initialValue,
+  submitLabel,
+  onSubmit,
+  header,
+  footer,
+  allowPhotoImport,
+}: SongFormProps) {
   const [value, setValue] = useState<SongInput>(initialValue);
   const [errors, setErrors] = useState<SongFormErrors>({});
   const [saving, setSaving] = useState(false);
@@ -87,6 +97,16 @@ export function SongForm({ initialValue, submitLabel, onSubmit, header, footer }
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {header}
+        {allowPhotoImport && Platform.OS === 'android' && (
+          <PhotoImport
+            onImport={(page) =>
+              setValue((previous) => ({
+                ...previous,
+                content: previous.content.trim() ? previous.content.trimEnd() + '\n\n' + page : page,
+              }))
+            }
+          />
+        )}
         <TextField
           label="Título"
           value={value.title}
