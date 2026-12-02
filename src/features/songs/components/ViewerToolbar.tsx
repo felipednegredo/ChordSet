@@ -16,6 +16,7 @@ export interface ViewOptions {
 }
 
 export interface ViewerToolbarProps {
+  onRead: () => void;
   panel: ToolbarPanel;
   onPanelChange: (panel: ToolbarPanel) => void;
   soundingKey: string;
@@ -167,6 +168,7 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
         const { view, onViewChange } = props;
         return (
           <View style={styles.viewPanel}>
+            <Button variant="secondary" label="Ler com controles ocultos" onPress={props.onRead} />
             <View style={styles.panelRow}>
               <Chip
                 label="Acordes"

@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { KeyBadge } from './KeyBadge';
 import { AppText, IconButton } from '../../../components';
-import { spacing, useTheme } from '../../../theme';
+import { radius, spacing, useTheme } from '../../../theme';
 import type { SongSummary } from '../../../types';
 
 export interface SongListItemProps {
@@ -19,7 +19,7 @@ export const SongListItem = memo(function SongListItem({
 }: SongListItemProps) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.row, { borderBottomColor: colors.border }]}>
+    <View style={[styles.row, { borderColor: colors.border, backgroundColor: colors.surface }]}>
       <Pressable
         onPress={() => onPress(song)}
         accessibilityRole="button"
@@ -27,12 +27,14 @@ export const SongListItem = memo(function SongListItem({
         style={({ pressed }) => [styles.main, { opacity: pressed ? 0.6 : 1 }]}
       >
         <View style={styles.text}>
-          <AppText variant="heading" numberOfLines={1}>
+          <AppText variant="heading" numberOfLines={2}>
             {song.title}
           </AppText>
-          <AppText color="textMuted" numberOfLines={1}>
-            {song.artist || 'Artista não informado'}
-          </AppText>
+          {song.artist ? (
+            <AppText color="textMuted" numberOfLines={1}>
+              {song.artist}
+            </AppText>
+          ) : null}
         </View>
         <KeyBadge musicalKey={song.currentKey} capo={song.capo} />
       </Pressable>
@@ -40,7 +42,7 @@ export const SongListItem = memo(function SongListItem({
         icon={song.favorite ? 'star' : 'star-outline'}
         color={song.favorite ? colors.accent : colors.textSubtle}
         onPress={() => onToggleFavorite(song)}
-        accessibilityLabel={song.favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}
+        accessibilityLabel={`${song.favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}: ${song.title}`}
       />
     </View>
   );
@@ -51,7 +53,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingRight: spacing.xs,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderRadius: radius.lg,
   },
   main: {
     flex: 1,
