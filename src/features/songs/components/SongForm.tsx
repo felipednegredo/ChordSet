@@ -99,11 +99,26 @@ export function SongForm({
         {header}
         {allowPhotoImport && Platform.OS === 'android' && (
           <PhotoImport
-            onImport={(page) =>
-              setValue((previous) => ({
-                ...previous,
-                content: previous.content.trim() ? previous.content.trimEnd() + '\n\n' + page : page,
-              }))
+            onImport={({ content, metadata }) =>
+              setValue((previous) => {
+                const importKey =
+                  !previous.content.trim() &&
+                  previous.originalKey === 'C' &&
+                  metadata.key &&
+                  isValidKey(metadata.key);
+                const key = importKey ? metadata.key! : previous.originalKey;
+                return {
+                  ...previous,
+                  title: previous.title.trim() ? previous.title : (metadata.title ?? previous.title),
+                  artist: previous.artist.trim() ? previous.artist : (metadata.artist ?? previous.artist),
+                  originalKey: key,
+                  currentKey: sameKey ? key : previous.currentKey,
+                  capo: previous.capo || metadata.capo || 0,
+                  content: previous.content.trim()
+                    ? previous.content.trimEnd() + '\n{new_page}\n' + content
+                    : content,
+                };
+              })
             }
           />
         )}
