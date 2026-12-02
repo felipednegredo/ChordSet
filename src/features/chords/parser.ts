@@ -185,10 +185,15 @@ export function parseChordSheet(source: string): ChordSheet {
   const sections: SheetSection[] = [];
   let current: SheetSection = { kind: 'default', label: null, lines: [] };
 
+  let pendingBreak: SheetSection['breakBefore'];
   const pushLine = (line: SheetLine) => current.lines.push(line);
   const closeSection = () => {
     while (current.lines[current.lines.length - 1]?.kind === 'empty') current.lines.pop();
-    if (current.lines.length > 0 || current.kind !== 'default') sections.push(current);
+    if (current.lines.length > 0 || current.kind !== 'default') {
+      if (pendingBreak) current.breakBefore = pendingBreak;
+      pendingBreak = undefined;
+      sections.push(current);
+    }
     current = { kind: 'default', label: null, lines: [] };
   };
 
@@ -200,7 +205,10 @@ export function parseChordSheet(source: string): ChordSheet {
     const directive = parseDirective(raw);
     if (directive) {
       const { name, value } = directive;
-      if (name in SECTION_START) {
+      if (name === 'column_break' || name === 'new_page') {
+        closeSection();
+        pendingBreak = name;
+      } else if (name in SECTION_START) {
         closeSection();
         const kind = SECTION_START[name];
         current = { kind, label: value || DEFAULT_SECTION_LABELS[kind], lines: [] };
@@ -310,6 +318,7 @@ export function toChordPro(sheet: ChordSheet, options: { includeMetadata?: boole
   }
 
   sheet.sections.forEach((section) => {
+    if (section.breakBefore) out.push(`{${section.breakBefore}}`);
     if (section.kind !== 'default') {
       const [start] = SECTION_DIRECTIVES[section.kind];
       const hasCustomLabel = section.label && section.label !== DEFAULT_SECTION_LABELS[section.kind];

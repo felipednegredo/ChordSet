@@ -143,11 +143,28 @@ export const ChordSheetView = memo(function ChordSheetView({
   fontSize,
   showChords,
 }: ChordSheetViewProps) {
-  const sections = useMemo(() => sheet.sections, [sheet]);
+  const pages = useMemo(() => {
+    const result: SheetSection[][][] = [[[]]];
+    for (const section of sheet.sections) {
+      if (section.breakBefore === 'new_page') result.push([[]]);
+      const page = result[result.length - 1];
+      if (section.breakBefore === 'column_break') page.push([]);
+      page[page.length - 1].push(section);
+    }
+    return result;
+  }, [sheet]);
   return (
     <View style={styles.sheet}>
-      {sections.map((section, index) => (
-        <SectionView key={index} section={section} fontSize={fontSize} showChords={showChords} />
+      {pages.map((page, i) => (
+        <View key={i} style={styles.page}>
+          {page.map((column, j) => (
+            <View key={j} style={styles.column}>
+              {column.map((section, k) => (
+                <SectionView key={k} section={section} fontSize={fontSize} showChords={showChords} />
+              ))}
+            </View>
+          ))}
+        </View>
       ))}
     </View>
   );
@@ -155,6 +172,8 @@ export const ChordSheetView = memo(function ChordSheetView({
 
 const styles = StyleSheet.create({
   sheet: { gap: spacing.xs },
+  page: { flexDirection: 'row', gap: spacing.md },
+  column: { flex: 1, minWidth: 0, gap: spacing.xs },
   section: { marginBottom: spacing.sm, borderRadius: radius.sm },
   wrapRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', marginBottom: spacing.xxs },
   word: { flexDirection: 'row' },

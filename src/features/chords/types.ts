@@ -26,6 +26,7 @@ export type SheetLine =
 export type SectionKind = 'default' | 'verse' | 'chorus' | 'bridge' | 'tab';
 
 export interface SheetSection {
+  breakBefore?: 'column_break' | 'new_page';
   kind: SectionKind;
   label: string | null;
   lines: SheetLine[];
