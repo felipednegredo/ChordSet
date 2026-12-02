@@ -1,11 +1,20 @@
 import { useRouter } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 
-import { EmptyState, ErrorState, Fab, LoadingView, Screen, ScreenHeader } from '../../../components';
+import {
+  EmptyState,
+  ErrorState,
+  Fab,
+  LoadingView,
+  Screen,
+  ScreenHeader,
+  SearchField,
+} from '../../../components';
 import { useRepositories } from '../../../database/useRepositories';
 import { useAsyncResource } from '../../../hooks/useAsyncResource';
 import { toUserMessage } from '../../../services/errors';
+import { normalizeForSearch } from '../../../services/text';
 import { spacing } from '../../../theme';
 import type { RepertoireSummary } from '../../../types';
 import { RepertoireCard } from '../components/RepertoireCard';
@@ -17,6 +26,10 @@ export function RepertoireListScreen() {
     useCallback(() => repertoires.list(), [repertoires]),
   );
 
+  const [search, setSearch] = useState('');
+  const query = normalizeForSearch(search);
+  const results = query ? data?.filter((item) => normalizeForSearch(item.name).includes(query)) : data;
+
   const open = useCallback(
     (repertoire: RepertoireSummary) =>
       router.push({ pathname: '/repertoire/[id]', params: { id: repertoire.id } }),
@@ -26,7 +39,10 @@ export function RepertoireListScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <ScreenHeader eyebrow="Setlists" title="Repertórios" />
+        <ScreenHeader title="Repertórios" />
+        {data?.length || search ? (
+          <SearchField value={search} onChangeText={setSearch} placeholder="Buscar repertório por nome" />
+        ) : null}
       </View>
       {loading && !data ? (
         <LoadingView />
@@ -34,29 +50,47 @@ export function RepertoireListScreen() {
         <ErrorState message={toUserMessage(error)} onRetry={reload} />
       ) : (
         <FlatList
-          data={data ?? []}
+          data={results ?? []}
+          keyboardShouldPersistTaps="handled"
           keyExtractor={(item) => item.id}
           renderItem={({ item }) => <RepertoireCard repertoire={item} onPress={open} />}
           ItemSeparatorComponent={() => <View style={styles.separator} />}
-          contentContainerStyle={[styles.list, (data ?? []).length === 0 && styles.emptyList]}
+          contentContainerStyle={[styles.list, (results ?? []).length === 0 && styles.emptyList]}
           ListEmptyComponent={
-            <EmptyState
-              icon="list-outline"
-              title="Nenhum repertório"
-              message="Monte a lista do culto, ensaio ou show e navegue entre as músicas sem sair da cifra."
-              actionLabel="Criar repertório"
-              onAction={() => router.push('/repertoire/new')}
-            />
+            query ? (
+              <EmptyState
+                icon="search"
+                title="Nenhum repertório encontrado"
+                message={`Nenhum nome corresponde a “${search}”.`}
+                actionLabel="Limpar busca"
+                onAction={() => setSearch('')}
+              />
+            ) : (
+              <EmptyState
+                icon="list-outline"
+                title="Nenhum repertório"
+                message="Monte a lista do culto, ensaio ou show e navegue entre as músicas sem sair da cifra."
+                actionLabel="Criar repertório"
+                onAction={() => router.push('/repertoire/new')}
+              />
+            )
           }
         />
       )}
-      <Fab icon="add" label="Novo repertório" onPress={() => router.push('/repertoire/new')} />
+      {data?.length ? (
+        <Fab icon="add" label="Novo repertório" onPress={() => router.push('/repertoire/new')} />
+      ) : null}
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { paddingHorizontal: spacing.lg, paddingTop: spacing.lg, paddingBottom: spacing.md },
+  header: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
+  },
   list: { paddingHorizontal: spacing.lg, paddingBottom: 120 },
   emptyList: { flexGrow: 1 },
   separator: { height: spacing.md },

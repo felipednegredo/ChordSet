@@ -56,8 +56,24 @@ export function SongLibraryScreen() {
   );
 
   const renderEmpty = () => {
-    if (text)
-      return <EmptyState icon="search" title="Nada encontrado" message={`Nenhuma cifra para "${text}".`} />;
+    if (text.trim())
+      return (
+        <EmptyState
+          icon="search"
+          title="Nenhuma cifra encontrada"
+          message={
+            favoritesOnly
+              ? `A busca por “${text}” está limitada às favoritas.`
+              : `Nenhuma cifra corresponde a “${text}”.`
+          }
+          actionLabel="Limpar filtros"
+          onAction={() => {
+            setText('');
+            setField('all');
+            setFavoritesOnly(false);
+          }}
+        />
+      );
     if (favoritesOnly)
       return (
         <EmptyState
@@ -70,7 +86,7 @@ export function SongLibraryScreen() {
       <EmptyState
         icon="musical-notes-outline"
         title="Sua biblioteca está vazia"
-        message="Adicione a primeira cifra colando o texto no formato ChordPro ou com acordes em cima da letra."
+        message="Crie sua primeira cifra com uma foto, um link ou o texto da música."
         actionLabel="Adicionar cifra"
         onAction={() => router.push('/song/new')}
       />
@@ -81,7 +97,6 @@ export function SongLibraryScreen() {
     <Screen>
       <View style={styles.header}>
         <ScreenHeader
-          eyebrow="ChordSet"
           title="Cifras"
           actions={
             <IconButton
@@ -131,7 +146,9 @@ export function SongLibraryScreen() {
         />
       )}
 
-      <Fab icon="add" label="Nova cifra" onPress={() => router.push('/song/new')} />
+      {data && (data.length > 0 || !!text || favoritesOnly) ? (
+        <Fab icon="add" label="Nova cifra" onPress={() => router.push('/song/new')} />
+      ) : null}
     </Screen>
   );
 }
@@ -144,6 +161,6 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   filters: { flexDirection: 'row', gap: spacing.sm },
-  list: { paddingBottom: 120 },
+  list: { paddingHorizontal: spacing.lg, gap: spacing.sm, paddingBottom: 120 },
   emptyList: { flexGrow: 1 },
 });

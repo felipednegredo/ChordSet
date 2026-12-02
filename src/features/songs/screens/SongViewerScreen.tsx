@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
   AppText,
+  Button,
   EmptyState,
   ErrorState,
   Icon,
@@ -156,11 +157,13 @@ export function SongViewerScreen() {
       >
         <Pressable
           onPress={() => setControlsVisible((visible) => !visible)}
-          accessibilityHint="Toque para mostrar ou esconder os controles"
+          accessible={false}
           style={styles.page}
         >
           <View style={styles.titleBlock}>
-            <AppText variant="title">{song.title}</AppText>
+            <AppText variant="title" accessibilityRole="header">
+              {song.title}
+            </AppText>
             {song.artist ? <AppText color="textMuted">{song.artist}</AppText> : null}
             <AppText variant="caption" color="accent" style={styles.keyInfo}>
               {keyInfo}
@@ -189,15 +192,20 @@ export function SongViewerScreen() {
         </Pressable>
       </ScrollView>
 
-      {!controlsVisible && autoScroll.isScrolling ? (
-        <Pressable
-          onPress={autoScroll.toggle}
-          accessibilityRole="button"
-          accessibilityLabel="Pausar rolagem"
-          style={[styles.floatingPause, { backgroundColor: colors.accent }]}
-        >
-          <Icon name="pause" size={28} color={colors.onAccent} />
-        </Pressable>
+      {!controlsVisible ? (
+        <View style={[styles.readingBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <Button variant="ghost" label="Mostrar controles" onPress={() => setControlsVisible(true)} />
+          {autoScroll.isScrolling ? (
+            <Pressable
+              onPress={autoScroll.toggle}
+              accessibilityRole="button"
+              accessibilityLabel="Pausar rolagem"
+              style={[styles.pause, { backgroundColor: colors.accent }]}
+            >
+              <Icon name="pause" size={28} color={colors.onAccent} />
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
 
       {controlsVisible ? (
@@ -219,6 +227,10 @@ export function SongViewerScreen() {
             </View>
           ) : null}
           <ViewerToolbar
+            onRead={() => {
+              setPanel(null);
+              setControlsVisible(false);
+            }}
             panel={panel}
             onPanelChange={setPanel}
             soundingKey={viewer.soundingKey}
@@ -289,7 +301,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   alignEnd: { alignItems: 'flex-end' },
   headerActions: { flexDirection: 'row', alignItems: 'center' },
-  scrollContent: { paddingBottom: 240 },
+  scrollContent: { paddingBottom: spacing.xxl },
   page: {
     width: '100%',
     maxWidth: MAX_CONTENT_WIDTH,
@@ -318,12 +330,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
   },
   setlistButtonNext: { justifyContent: 'flex-end' },
-  floatingPause: {
-    position: 'absolute',
-    right: spacing.xl,
-    bottom: spacing.xl,
-    width: 64,
-    height: 64,
+  readingBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-evenly',
+    borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  pause: {
+    width: 52,
+    height: 52,
     borderRadius: 32,
     alignItems: 'center',
     justifyContent: 'center',
