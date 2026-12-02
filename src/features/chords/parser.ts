@@ -21,7 +21,7 @@ import type {
  *  - Comment lines:            # this line is ignored
  */
 
-const DIRECTIVE_PATTERN = /^\{\s*([a-zA-Z_]+)\s*(?::\s*(.*?))?\s*\}$/;
+const DIRECTIVE_PATTERN = /^\{\s*([a-zA-Z_][a-zA-Z_0-9]*)\s*(?::\s*(.*?))?\s*\}$/;
 const INLINE_CHORD_PATTERN = /\[([^\]]*)\]/g;
 const LEADING_LABEL_PATTERN = /^\[([^\]]+)\](.*)$/;
 
