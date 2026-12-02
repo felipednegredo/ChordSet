@@ -231,3 +231,11 @@ Cobrem transposição de acordes, parser ChordPro (inclusive "acordes em cima da
 - Login, sincronização na nuvem e compartilhamento de repertórios (novas implementações dos repositories).
 - Equipes/bandas, metrônomo e diagramas de acordes.
 - Arrastar-e-soltar no repertório e modo apresentação com pedal Bluetooth (page turner).
+
+### Aprender uma música
+
+Abra a cifra e toque em **Aprender esta música**. Use **Acordes** para tocar uma vez cada posição do trecho, **Cordas** para conferir o diagrama corda por corda ou **Notas** para digitar uma melodia em altura real. O treino usa o microfone localmente, sem guardar gravações. O reconhecimento de acordes compara as classes de altura e não avalia o baixo de uma inversão separadamente.
+
+No metrônomo visual, o valor de cada entrada indica quantos pulsos esperar até a próxima. Em `2/1`, a nota soa por um pulso e o segundo é pausa. Você também pode marcar entradas e o fim do trecho por toque. Para incluir uma referência permanente no texto da cifra, use `{practice_beats_1: 2/1 2 4}` (primeiro trecho com acordes), `{tempo: 80}` e, opcionalmente, `{practice_notes: C4 D4 E4}`. O espaço entre palavras da letra não determina duração.
+
+A nota final é a média das dimensões avaliadas: acerto, entrada no pulso, sustentação com duração indicada e periodicidade no treino de notas individuais. A clareza é uma estimativa acústica. Toque sozinho, em afinação padrão para os diagramas. A janela de análise precisa de cerca de 100 ms de som.

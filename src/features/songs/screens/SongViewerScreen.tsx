@@ -18,6 +18,7 @@ import { toUserMessage } from '../../../services/errors';
 import { radius, spacing, useTheme } from '../../../theme';
 import type { RepertoireEntry } from '../../../types';
 import { collectChords, parseChordSheet, simplifySheet, transposeSheet } from '../../chords';
+import { LearnPanel } from '../../learn/LearnPanel';
 import { RhythmPanel } from '../../rhythm/components/RhythmPanel';
 import { StrumPatternView } from '../../rhythm/components/StrumPatternView';
 import { parsePattern } from '../../rhythm/pattern';
@@ -40,6 +41,7 @@ export function SongViewerScreen() {
   const scrollRef = useRef<ScrollView>(null);
   const autoScroll = useAutoScroll(scrollRef, settings.autoScrollSpeed);
   const [panel, setPanel] = useState<ToolbarPanel>(null);
+  const [learning, setLearning] = useState(false);
   const [showChords, setShowChords] = useState(true);
   const [controlsVisible, setControlsVisible] = useState(true);
 
@@ -149,6 +151,15 @@ export function SongViewerScreen() {
         }}
       />
 
+      {learning && (
+        <LearnPanel
+          title={song.title}
+          sheet={transposed}
+          capo={viewer.capo}
+          tempo={song.tempo}
+          onClose={() => setLearning(false)}
+        />
+      )}
       <ScrollView
         ref={scrollRef}
         style={styles.flex}
@@ -188,6 +199,18 @@ export function SongViewerScreen() {
               </View>
             ) : null}
           </View>
+          {controlsVisible && (
+            <Button
+              label="Aprender esta música"
+              icon="school-outline"
+              variant="secondary"
+              onPress={() => {
+                autoScroll.stop();
+                setPanel(null);
+                setLearning(true);
+              }}
+            />
+          )}
           <ChordSheetView sheet={transposed} fontSize={settings.sheetFontSize} showChords={showChords} />
         </Pressable>
       </ScrollView>
