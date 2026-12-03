@@ -11,11 +11,18 @@ import { RepertoireForm } from '../components/RepertoireForm';
 
 export function NewRepertoireScreen() {
   const router = useRouter();
-  const { repertoires } = useRepositories();
+  const { repertoires, songs } = useRepositories();
+  const library = useAsyncResource(useCallback(() => songs.list(), [songs]));
 
-  const create = async (input: RepertoireInput) => {
+  const create = async (input: RepertoireInput, songIds: string[]) => {
     try {
       const repertoire = await repertoires.create(input);
+      try {
+        await repertoires.addSongs(repertoire.id, songIds);
+      } catch (error) {
+        await repertoires.remove(repertoire.id);
+        throw error;
+      }
       router.replace({ pathname: '/repertoire/[id]', params: { id: repertoire.id } });
     } catch (error) {
       logError('createRepertoire', error);
@@ -28,6 +35,7 @@ export function NewRepertoireScreen() {
       initialValue={{ name: '', date: null }}
       submitLabel="Criar repertório"
       onSubmit={create}
+      library={library.data ?? []}
     />
   );
 }

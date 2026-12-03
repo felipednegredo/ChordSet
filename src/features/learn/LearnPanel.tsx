@@ -1,7 +1,7 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Modal, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppText, Button, SegmentedControl, Stepper, TextField } from '../../components';
+import { AppText, Button, Chip, SegmentedControl, Stepper, TextField } from '../../components';
 import { useTheme } from '../../theme';
 import type { ChordSheet } from '../chords';
 import { useSettings } from '../settings/SettingsProvider';
@@ -32,11 +32,11 @@ function Summary({
   back: () => void;
 }) {
   const rows = grade(run.targets, takes, run.timing, run.bpm);
-  const usable = rows.filter((r) => r.take?.correct !== null);
+  const usable = rows.filter((r) => r.take && r.take.correct !== null);
   const hits = rows.filter((r) => r.take?.correct).length;
   const tolerance = Math.min(150, (60000 / run.bpm) * 0.2);
   const intervals = rows.filter(
-    (r) => r.delta !== null && r.take?.correct !== null && rows[rows.indexOf(r) - 1]?.take?.correct !== null,
+    (r) => r.delta !== null && r.take && r.take.correct !== null && rows[rows.indexOf(r) - 1]?.take?.correct != null,
   );
   const accurate = intervals.filter((r) => Math.abs(r.delta!) <= tolerance).length;
   const clarity = takes.flatMap((t) => (t?.clarity != null ? [t.clarity] : []));
@@ -46,7 +46,7 @@ function Summary({
   const onTime = usable.filter((r) => r.offset !== null && Math.abs(r.offset) <= tolerance).length;
   const timingScore = run.timing && usable.length ? Math.round((100 * onTime) / usable.length) : null;
   const clearScore = clarity.length ? Math.round(clarity.reduce((a, b) => a + b, 0) / clarity.length) : null;
-  const held = rows.filter((r, i) => run.timing?.[i].hold !== undefined && r.take?.correct !== null);
+  const held = rows.filter((r, i) => run.timing?.[i].hold !== undefined && r.take && r.take.correct !== null);
   const holdScore = held.length
     ? Math.round(
         (100 * held.filter((r) => r.holdError !== null && Math.abs(r.holdError) <= tolerance).length) /
@@ -161,6 +161,7 @@ export function LearnPanel({
   const [pattern, setPattern] = useState(sheet.metadata.extra['practice_beats_1'] ?? '4');
   const [taps, setTaps] = useState<number[]>([]);
   const [marking, setMarking] = useState(false);
+  const tempoTaps = useRef<number[]>([]);
   const [help, setHelp] = useState(false);
   const [run, setRun] = useState<Run | null>(null),
     [takes, setTakes] = useState<(Take | undefined)[] | null>(null);
@@ -170,9 +171,20 @@ export function LearnPanel({
       ? melodyTargets(notes)
       : mode === 'strings' && chords.length
         ? stringTargets(chords[shape], settings.chordInstrument, capo)
-        : chordTargets(chords, capo);
+        : chordTargets(chords, capo, sections[section]?.lyrics);
   const timing = readRhythm(pattern, targets.length);
   const validBpm = Number.isInteger(Number(bpm)) && Number(bpm) >= 30 && Number(bpm) <= 240;
+  const tapTempo = () => {
+    const now = performance.now();
+    const last = tempoTaps.current[tempoTaps.current.length - 1];
+    tempoTaps.current = last === undefined || now - last > 2000 ? [now] : [...tempoTaps.current.slice(-4), now];
+    const values = tempoTaps.current;
+    if (values.length >= 2) {
+      const estimate = Math.round((60000 * (values.length - 1)) / (now - values[0]));
+      setBpm(String(Math.max(30, Math.min(240, estimate))));
+    }
+  };
+  const adjustBpm = (delta: number) => setBpm(String(Math.max(30, Math.min(240, (validBpm ? Number(bpm) : 80) + delta))));
   const back = useCallback(() => {
     setRun(null);
     setTakes(null);
@@ -193,7 +205,7 @@ export function LearnPanel({
       setPattern(
         next
           .slice(1)
-          .map((t, i) => Math.max(0.25, ((t - next[i]) * Number(bpm)) / 60000).toFixed(2))
+          .map((t, i) => Math.min(32, Math.max(0.25, ((t - next[i]) * Number(bpm)) / 60000)).toFixed(2))
           .join(' '),
       );
       setMarking(false);
@@ -297,7 +309,18 @@ export function LearnPanel({
                   onIncrement={() => setShape(shape + 1)}
                 />
               )}
-              <AppText color="textMuted">{targets.map((t) => t.label).join(' → ')}</AppText>
+              <View style={{ gap: 8, backgroundColor: colors.surface, padding: 12, borderRadius: 12 }}>
+                <AppText variant="label" color="accent">Sequência do treino</AppText>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {targets.slice(0, 32).map((target, index) => (
+                    <View key={index} style={{ backgroundColor: colors.surfaceAlt, padding: 8, borderRadius: 8 }}>
+                      <AppText variant="bodyStrong">{target.label}</AppText>
+                    </View>
+                  ))}
+                </View>
+                {targets.length > 32 && <AppText color="textMuted">+ {targets.length - 32} entradas</AppText>}
+                {targets[0]?.lyric && <AppText color="textMuted">{targets[0].lyric}</AppText>}
+              </View>
               {mode === 'notes' && (
                 <TextField
                   label="Notas da melodia"
@@ -323,6 +346,17 @@ export function LearnPanel({
               />
               {timed && (
                 <>
+                  <Stepper
+                    label="Andamento"
+                    value={`${bpm} BPM`}
+                    decrementLabel="Diminuir cinco BPM"
+                    incrementLabel="Aumentar cinco BPM"
+                    decrementDisabled={marking || Number(bpm) <= 30}
+                    incrementDisabled={marking || Number(bpm) >= 240}
+                    onDecrement={() => adjustBpm(-5)}
+                    onIncrement={() => adjustBpm(5)}
+                  />
+                  <Button label="Toque no ritmo · Tap BPM" variant="secondary" onPress={tapTempo} disabled={marking} />
                   <TextField
                     label="Andamento (30 a 240 BPM)"
                     value={bpm}
@@ -330,6 +364,13 @@ export function LearnPanel({
                     keyboardType="number-pad"
                     editable={!marking}
                   />
+                  {!marking && (
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                      {['1', '2', '4', '8'].map((value) => (
+                        <Chip key={value} label={value + ' pulsos'} selected={pattern === value} onPress={() => setPattern(value)} />
+                      ))}
+                    </View>
+                  )}
                   <TextField
                     label="Pulsos por entrada"
                     value={pattern}

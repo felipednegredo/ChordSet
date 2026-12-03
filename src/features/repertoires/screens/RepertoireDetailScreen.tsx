@@ -1,6 +1,6 @@
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, FlatList, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, Share, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -20,6 +20,7 @@ import { spacing, useTheme } from '../../../theme';
 import type { RepertoireEntry } from '../../../types';
 import { EntryRow } from '../components/EntryRow';
 import { moveItem } from '../reorder';
+import { exportRepertoire } from '../sharing';
 
 const EMPTY: RepertoireEntry[] = [];
 
@@ -27,7 +28,8 @@ export function RepertoireDetailScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { repertoires } = useRepositories();
+  const { repertoires, songs } = useRepositories();
+  const [sharing, setSharing] = useState(false);
   const [editing, setEditing] = useState(false);
 
   const { data, loading, error, reload, mutate } = useAsyncResource(
@@ -128,6 +130,18 @@ export function RepertoireDetailScreen() {
   const addSongs = () =>
     router.push({ pathname: '/repertoire/add-songs', params: { repertoireId: repertoire.id } });
 
+  const share = async () => {
+    setSharing(true);
+    try {
+      const message = await exportRepertoire(repertoire, entries, songs);
+      await Share.share({ message, title: repertoire.name });
+    } catch (error) {
+      Alert.alert('Não foi possível compartilhar', toUserMessage(error));
+    } finally {
+      setSharing(false);
+    }
+  };
+
   return (
     <SafeAreaView edges={['bottom']} style={[styles.flex, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ title: '', headerRight }} />
@@ -149,12 +163,19 @@ export function RepertoireDetailScreen() {
             </AppText>
             {entries.length > 0 && !editing ? (
               <Button
-                label="Começar pela primeira"
+                label="Tocar repertório"
                 icon="play"
                 onPress={() => openEntry(entries[0])}
                 style={styles.play}
               />
             ) : null}
+            <Button
+              label="Compartilhar cópia"
+              icon="share-social-outline"
+              variant="secondary"
+              loading={sharing}
+              onPress={share}
+            />
             {editing ? (
               <AppText variant="caption" color="textMuted">
                 Use as setas para mudar a ordem. Toque na música para ajustar tom e capo.
@@ -197,6 +218,6 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   content: { width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center', paddingBottom: spacing.xxxl },
   header: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.sm },
-  play: { marginTop: spacing.sm, alignSelf: 'flex-start' },
+  play: { marginTop: spacing.sm },
   footer: { padding: spacing.lg },
 });

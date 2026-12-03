@@ -1,9 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, Modal, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   AppText,
+  Button,
+  TextField,
   EmptyState,
   ErrorState,
   Fab,
@@ -16,13 +18,19 @@ import { useRepositories } from '../../../database/useRepositories';
 import { useAsyncResource } from '../../../hooks/useAsyncResource';
 import { toUserMessage } from '../../../services/errors';
 import { normalizeForSearch } from '../../../services/text';
-import { spacing } from '../../../theme';
+import { spacing, useTheme } from '../../../theme';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { importRepertoire, parseSharedRepertoire } from '../sharing';
 import type { RepertoireSummary } from '../../../types';
 import { RepertoireCard } from '../components/RepertoireCard';
 
 export function RepertoireListScreen() {
   const router = useRouter();
-  const { repertoires } = useRepositories();
+  const { repertoires, songs } = useRepositories();
+  const { colors } = useTheme();
+  const [importOpen, setImportOpen] = useState(false);
+  const [sharedText, setSharedText] = useState('');
+  const [importing, setImporting] = useState(false);
   const { data, loading, error, reload } = useAsyncResource(
     useCallback(() => repertoires.list(), [repertoires]),
   );
@@ -37,14 +45,44 @@ export function RepertoireListScreen() {
     [router],
   );
 
+  const receive = async () => {
+    setImporting(true);
+    try {
+      const payload = parseSharedRepertoire(sharedText);
+      const item = await importRepertoire(payload, songs, repertoires);
+      setSharedText('');
+      setImportOpen(false);
+      await reload();
+      router.push({ pathname: '/repertoire/[id]', params: { id: item.id } });
+    } catch (error) {
+      Alert.alert('Não foi possível importar', toUserMessage(error));
+    } finally {
+      setImporting(false);
+    }
+  };
+
   return (
     <Screen>
+      <Modal visible={importOpen} animationType="slide" onRequestClose={() => !importing && setImportOpen(false)}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
+          <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }} keyboardShouldPersistTaps="handled">
+            <AppText variant="title">Receber repertório</AppText>
+            <AppText color="textMuted">
+              Copie a mensagem compartilhada pelo ChordSet e cole abaixo. Uma nova lista será criada com suas cifras, sem alterar as existentes.
+            </AppText>
+            <TextField label="Mensagem do ChordSet" value={sharedText} onChangeText={setSharedText} multiline autoCapitalize="none" editable={!importing} />
+            <Button label="Importar cópia" icon="download-outline" onPress={receive} disabled={!sharedText.trim()} loading={importing} />
+            <Button label="Cancelar" variant="ghost" onPress={() => setImportOpen(false)} disabled={importing} />
+          </ScrollView>
+        </SafeAreaView>
+      </Modal>
       <View style={styles.header}>
         <ScreenHeader
           eyebrow="ChordSet · Organização"
           title="Repertórios"
           subtitle="Organize suas músicas para ensaios e apresentações."
         />
+        <Button label="Receber repertório" icon="download-outline" variant="secondary" onPress={() => setImportOpen(true)} />
         {data?.length || search ? (
           <SearchField value={search} onChangeText={setSearch} placeholder="Buscar repertório por nome" />
         ) : null}
