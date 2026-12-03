@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Alert, FlatList, StyleSheet, View } from 'react-native';
 
 import {
+  AppText,
   Chip,
   EmptyState,
   ErrorState,
@@ -97,7 +98,9 @@ export function SongLibraryScreen() {
     <Screen>
       <View style={styles.header}>
         <ScreenHeader
-          title="Cifras"
+          eyebrow="ChordSet · Biblioteca"
+          title="Minhas cifras"
+          subtitle="Suas músicas, prontas para tocar."
           actions={
             <IconButton
               icon="settings-outline"
@@ -126,6 +129,12 @@ export function SongLibraryScreen() {
             value={field}
             onChange={setField}
           />
+        ) : null}
+        {data ? (
+          <AppText variant="label" color="textMuted">
+            {favoritesOnly ? 'Favoritas' : query.trim() ? 'Resultados' : 'Biblioteca'} · {data.length}{' '}
+            {data.length === 1 ? 'cifra' : 'cifras'}
+          </AppText>
         ) : null}
       </View>
 
@@ -156,7 +165,7 @@ export function SongLibraryScreen() {
 const styles = StyleSheet.create({
   header: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
+    paddingTop: spacing.xl,
     paddingBottom: spacing.sm,
     gap: spacing.md,
   },

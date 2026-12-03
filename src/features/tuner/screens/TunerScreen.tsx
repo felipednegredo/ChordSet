@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Chip, Screen, ScreenHeader, SegmentedControl, Stepper } from '../../../components';
-import { spacing, useTheme } from '../../../theme';
+import { radius, spacing, useTheme } from '../../../theme';
 import type { AppSettings } from '../../settings/settings';
 import { useSettings } from '../../settings/SettingsProvider';
 import { TunerGauge } from '../components/TunerGauge';
@@ -108,7 +108,11 @@ export function TunerScreen() {
   return (
     <Screen>
       <ScrollView contentContainerStyle={styles.content}>
-        <ScreenHeader eyebrow={`Referência A4 = ${a4} Hz`} title="Afinador" />
+        <ScreenHeader
+          eyebrow={`Ferramentas · A4 = ${a4} Hz`}
+          title="Afinador"
+          subtitle="Encontre a afinação certa, corda por corda."
+        />
 
         <SegmentedControl<TunerMode>
           options={[
@@ -155,37 +159,40 @@ export function TunerScreen() {
           </View>
         ) : null}
 
-        <View style={styles.display} accessibilityLiveRegion="polite">
-          <View style={styles.noteRow}>
-            <AppText style={[styles.note, { color: reading ? statusColor : colors.textSubtle }]}>
-              {reading?.label ?? '–'}
-            </AppText>
-            {reading ? (
-              <AppText variant="title" color="textMuted" style={styles.octave}>
-                {reading.octave}
+        <View
+          style={[styles.instrumentCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+        >
+          <View style={styles.display}>
+            <View style={styles.noteRow}>
+              <AppText style={[styles.note, { color: reading ? statusColor : colors.textSubtle }]}>
+                {reading?.label ?? '–'}
               </AppText>
-            ) : null}
+              {reading ? (
+                <AppText variant="title" color="textMuted" style={styles.octave}>
+                  {reading.octave}
+                </AppText>
+              ) : null}
+            </View>
+            <AppText variant="heading" accessibilityLiveRegion="polite" style={{ color: statusColor }}>
+              {statusText}
+            </AppText>
+            <View style={styles.metrics}>
+              <Metric
+                label="Frequência"
+                value={tuner.frequency ? `${tuner.frequency.toFixed(1)} Hz` : '— Hz'}
+              />
+              <Metric
+                label="Diferença"
+                value={
+                  reading ? `${reading.cents > 0 ? '+' : ''}${Math.round(reading.cents)} cents` : '— cents'
+                }
+              />
+              <Metric label="Alvo" value={reading ? `${reading.target.toFixed(1)} Hz` : '— Hz'} />
+            </View>
           </View>
-          <AppText variant="heading" style={{ color: statusColor }}>
-            {statusText}
-          </AppText>
-          <View style={styles.metrics}>
-            <Metric
-              label="Frequência"
-              value={tuner.frequency ? `${tuner.frequency.toFixed(1)} Hz` : '— Hz'}
-            />
-            <Metric
-              label="Diferença"
-              value={
-                reading ? `${reading.cents > 0 ? '+' : ''}${Math.round(reading.cents)} cents` : '— cents'
-              }
-            />
-            <Metric label="Alvo" value={reading ? `${reading.target.toFixed(1)} Hz` : '— Hz'} />
-          </View>
+          <TunerGauge cents={reading?.cents ?? null} status={status} />
+          <LevelBar level={tuner.level} active={tuner.isListening} />
         </View>
-
-        <TunerGauge cents={reading?.cents ?? null} status={status} />
-        <LevelBar level={tuner.level} active={tuner.isListening} />
 
         {mode === 'instrument' ? (
           <StringSelector
@@ -264,7 +271,8 @@ function LevelBar({ level, active }: { level: number; active: boolean }) {
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.xl, paddingBottom: spacing.xxxl },
+  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxxl },
+  instrumentCard: { borderWidth: 1, borderRadius: radius.xl, padding: spacing.md, gap: spacing.md },
   display: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md },
   noteRow: { flexDirection: 'row', alignItems: 'flex-end' },
   note: { fontSize: 112, lineHeight: 120, fontWeight: '800', includeFontPadding: false },

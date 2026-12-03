@@ -41,11 +41,11 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     borderWidth: 1,
     paddingLeft: spacing.lg,
-    minHeight: 52,
+    minHeight: 56,
     gap: spacing.sm,
   },
-  input: { flex: 1, fontSize: 17, paddingVertical: spacing.md },
+  input: { flex: 1, fontSize: 16, paddingVertical: spacing.md },
 });

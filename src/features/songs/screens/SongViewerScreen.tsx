@@ -172,14 +172,17 @@ export function SongViewerScreen() {
           style={styles.page}
         >
           <View style={styles.titleBlock}>
-            <AppText variant="title" accessibilityRole="header">
+            <AppText variant="display" accessibilityRole="header">
               {song.title}
             </AppText>
             {song.artist ? <AppText color="textMuted">{song.artist}</AppText> : null}
-            <AppText variant="caption" color="accent" style={styles.keyInfo}>
-              {keyInfo}
-              {entry && entry.key !== null ? '  ·  tom do repertório' : ''}
-            </AppText>
+            <View style={[styles.keyInfo, { backgroundColor: colors.accentMuted }]}>
+              <AppText variant="bodyStrong" color="accent">
+                {keyInfo}
+                {entry && entry.key !== null ? '  ·  tom do repertório' : ''}
+                {song.tempo ? `  ·  ${song.tempo} BPM` : ''}
+              </AppText>
+            </View>
             {strumPattern ? (
               <View style={styles.rhythm}>
                 <AppText variant="label" color="textMuted">
@@ -203,7 +206,8 @@ export function SongViewerScreen() {
             <Button
               label="Aprender esta música"
               icon="school-outline"
-              variant="secondary"
+              variant="primary"
+              style={styles.learnButton}
               onPress={() => {
                 autoScroll.stop();
                 setPanel(null);
@@ -333,7 +337,14 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   titleBlock: { gap: spacing.xs, marginBottom: spacing.xl },
-  keyInfo: { marginTop: spacing.xs },
+  keyInfo: {
+    alignSelf: 'flex-start',
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.md,
+  },
+  learnButton: { marginBottom: spacing.lg },
   diagrams: { marginTop: spacing.md },
   rhythm: { gap: spacing.xs, marginTop: spacing.md, maxWidth: 480 },
   bottom: { width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' },
