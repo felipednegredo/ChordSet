@@ -14,35 +14,70 @@ export interface Target {
   shape: string;
   pitches: number[];
   midi?: number;
+  lyric?: string;
 }
 
 export function passages(sheet: ChordSheet) {
-  const result: { label: string; chords: string[] }[] = [];
+  const result: { label: string; chords: string[]; lyrics: string[] }[] = [];
   for (const section of sheet.sections) {
     let label = section.label;
     let chords: string[] = [];
+    let lyrics: string[] = [];
+    let pending: number[] = [];
     function flush() {
-      if (chords.length) result.push({ label: label ?? `Trecho ${result.length + 1}`, chords });
+      if (chords.length) result.push({ label: label ?? `Trecho ${result.length + 1}`, chords, lyrics });
       chords = [];
+      lyrics = [];
+      pending = [];
     }
     for (const line of section.lines) {
       if (line.kind === 'label') {
         flush();
         label = line.text;
       }
-      if (line.kind === 'chords') chords.push(...line.chords.map((item) => item.chord));
-      if (line.kind === 'lyrics')
-        for (const segment of line.segments) if (segment.chord) chords.push(segment.chord);
+      if (line.kind === 'chords') {
+        pending = [];
+        for (const item of line.chords) {
+          pending.push(chords.length);
+          chords.push(item.chord);
+          lyrics.push('');
+        }
+      }
+      if (line.kind === 'lyrics') {
+        if (!line.segments.some((segment) => segment.chord)) {
+          const text = line.segments.map((segment) => segment.lyrics).join('').trim();
+          if (text && pending.length) {
+            for (const index of pending) lyrics[index] = text;
+            pending = [];
+          } else if (text && lyrics.length) {
+            lyrics[lyrics.length - 1] = [lyrics[lyrics.length - 1], text].filter(Boolean).join('\n');
+          }
+        } else {
+          pending = [];
+          let prefix = '';
+          for (const segment of line.segments) {
+            if (segment.chord) {
+              chords.push(segment.chord);
+              lyrics.push((prefix + segment.lyrics).trim());
+              prefix = '';
+            } else {
+              prefix += segment.lyrics;
+            }
+          }
+        }
+      }
     }
     flush();
   }
   return result;
 }
 
-export function chordTargets(shapes: string[], capo: number): Target[] {
-  return shapes.flatMap((shape) => {
+export function chordTargets(shapes: string[], capo: number, lyrics: string[] = []): Target[] {
+  return shapes.flatMap((shape, index) => {
     const chord = chordPitches(shape);
-    return chord ? [{ shape, label: shape, pitches: chord.pitchClasses.map((p) => mod12(p + capo)) }] : [];
+    return chord
+      ? [{ shape, label: shape, pitches: chord.pitchClasses.map((p) => mod12(p + capo)), lyric: lyrics[index] }]
+      : [];
   });
 }
 

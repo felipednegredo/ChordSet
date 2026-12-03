@@ -7,6 +7,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { AppText, Button } from '../../components';
+import { useTheme } from '../../theme';
 import { getFingerings, type ChordInstrumentId } from '../chords';
 import { ChordDiagram } from '../songs/components/ChordDiagram';
 import { StreamClock } from '../rhythm/streamClock';
@@ -28,6 +29,7 @@ interface Props {
   onCancel: () => void;
 }
 export function Performance({ run, instrument, left, a4, onFinish, onCancel }: Props) {
+  const { colors } = useTheme();
   const { targets, timing, bpm } = run;
   const beat = 60000 / bpm;
   const grid = useMemo(() => {
@@ -41,6 +43,8 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
   }, [timing, beat]);
   const [current, setCurrent] = useState(0);
   const [pulse, setPulse] = useState<number | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  const [feedback, setFeedback] = useState<{ label: string; correct: boolean; offset: number | null } | null>(null);
   const [message, setMessage] = useState('Preparando o microfone…');
   const [error, setError] = useState(false);
   const [ready, setReady] = useState(false);
@@ -62,9 +66,11 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
       last = -1,
       origin = Infinity;
     const finish = () => {
-      if (!active) return;
-      listener.current?.finish();
+      if (!active || !listener.current) return;
+      const ending = listener.current;
       listener.current = null;
+      ending.finish();
+      clearInterval(timer);
       onFinish([...results.current]);
     };
     const start = async () => {
@@ -102,6 +108,11 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
             results.current[index] = { at, end: at, ...result };
             last = index;
             cursor = index + 1;
+            setFeedback({
+              label: targets[index].label,
+              correct: result.correct,
+              offset: timing ? at - grid.starts[index] : null,
+            });
             setMessage(
               result.correct
                 ? `${targets[index].label} reconhecido.`
@@ -129,6 +140,7 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
         if (timing)
           timer = setInterval(() => {
             const at = performance.now() - origin;
+            setElapsed(at);
             setPulse(Math.floor(at / beat));
             let i = 0;
             while (i + 1 < targets.length && grid.starts[i + 1] <= at) i++;
@@ -164,20 +176,69 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
   }, [a4, beat, grid, onCancel, onFinish, stream, targets, timing]);
   const target = targets[current];
   const fingering = target.shape ? getFingerings(target.shape, instrument)[0] : undefined;
+  const progress = timing
+    ? Math.max(0, Math.min(1, elapsed / Math.max(1, grid.end)))
+    : (current + 1) / targets.length;
+  const stepProgress = timing
+    ? Math.max(0, Math.min(1, (elapsed - grid.starts[current]) / (timing[current].gap * beat)))
+    : 0;
   return (
-    <View style={{ gap: 12 }}>
+    <View style={{ gap: 16 }}>
+      <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>
+        <View style={{ height: 8, width: `${progress * 100}%`, backgroundColor: colors.accent }} />
+      </View>
       <AppText variant="label">
         Passo {current + 1} de {targets.length}
       </AppText>
-      <AppText variant="title">{target.label}</AppText>
-      {fingering && <ChordDiagram fingering={fingering} leftHanded={left} />}
+      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+        {targets.slice(Math.max(0, current - 2), current + 4).map((item, index) => {
+          const active = Math.max(0, current - 2) + index === current;
+          return (
+            <View key={index} style={{ padding: 10, borderRadius: 8, backgroundColor: active ? colors.accent : colors.surfaceAlt }}>
+              <AppText variant="bodyStrong" style={{ color: active ? colors.onAccent : colors.text }}>{item.label}</AppText>
+            </View>
+          );
+        })}
+      </View>
+      <View style={{ padding: 16, gap: 12, backgroundColor: colors.surface, borderRadius: 16 }}>
+        <AppText variant="label" color="accent">Toque agora</AppText>
+        <AppText variant="display">{target.label}</AppText>
+        {target.lyric ? <AppText variant="heading">{target.lyric}</AppText> : null}
+        {fingering && <View style={{ alignItems: 'center' }}><ChordDiagram fingering={fingering} leftHanded={left} /></View>}
+        {targets[current + 1] && (
+          <AppText color="textMuted">A seguir · {targets[current + 1].label}{targets[current + 1].lyric ? ' · ' + targets[current + 1].lyric : ''}</AppText>
+        )}
+      </View>
       {timing && pulse !== null && (
-        <AppText variant="title" color="accent">
-          {pulse < 0 ? `Prepare-se · ${-pulse}` : `Pulso ${pulse + 1}`}
-        </AppText>
+        <View style={{ padding: 16, gap: 10, backgroundColor: colors.surface, borderRadius: 16 }}>
+          <AppText variant="title" color="accent">{pulse < 0 ? `Prepare-se · ${-pulse}` : `${bpm} BPM · Pulso ${pulse + 1}`}</AppText>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {[0, 1, 2, 3].map((index) => (
+              <View key={index} style={{ flex: 1, height: 14, borderRadius: 7, backgroundColor: ((pulse % 4) + 4) % 4 === index ? colors.accent : colors.surfaceAlt }} />
+            ))}
+          </View>
+          <AppText color="textMuted">
+            {timing[current].gap} pulsos até a próxima entrada · {Math.max(0, ((1 - stepProgress) * timing[current].gap * beat) / 1000).toFixed(1)} s
+          </AppText>
+          <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>
+            <View style={{ height: 8, width: `${stepProgress * 100}%`, backgroundColor: colors.accent }} />
+          </View>
+          {timing[current].hold !== undefined && <AppText color="textMuted">Sustentar por {timing[current].hold} pulsos</AppText>}
+        </View>
       )}
-      <AppText>{message}</AppText>
-      {targets[current + 1] && <AppText color="textMuted">A seguir · {targets[current + 1].label}</AppText>}
+      <AppText color="textMuted">{message}</AppText>
+      {feedback && (
+        <View style={{ gap: 4, padding: 12, borderRadius: 12, backgroundColor: colors.surface }}>
+          <AppText variant="bodyStrong" color={feedback.correct ? 'success' : 'danger'}>
+            {feedback.label} · {feedback.correct ? 'Reconhecido' : 'Rever posição'}
+          </AppText>
+          {feedback.offset !== null && (
+            <AppText color="textMuted">
+              {Math.abs(Math.round(feedback.offset))} ms {feedback.offset < 0 ? 'adiantado' : 'atrasado'}
+            </AppText>
+          )}
+        </View>
+      )}
       {ready && !error && (
         <Button
           label="Ver resultado"
