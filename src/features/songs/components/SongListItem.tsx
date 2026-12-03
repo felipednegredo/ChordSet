@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { KeyBadge } from './KeyBadge';
-import { AppText, IconButton } from '../../../components';
+import { AppText, Icon, IconButton } from '../../../components';
 import { radius, spacing, useTheme } from '../../../theme';
 import type { SongSummary } from '../../../types';
 
@@ -26,12 +26,15 @@ export const SongListItem = memo(function SongListItem({
         accessibilityLabel={`${song.title}${song.artist ? `, ${song.artist}` : ''}, tom ${song.currentKey}`}
         style={({ pressed }) => [styles.main, { opacity: pressed ? 0.6 : 1 }]}
       >
+        <View style={[styles.artwork, { backgroundColor: colors.accentMuted }]}>
+          <Icon name="musical-notes-outline" size={22} color={colors.accent} />
+        </View>
         <View style={styles.text}>
-          <AppText variant="heading" numberOfLines={2}>
+          <AppText variant="bodyStrong" numberOfLines={2}>
             {song.title}
           </AppText>
           {song.artist ? (
-            <AppText color="textMuted" numberOfLines={1}>
+            <AppText variant="caption" color="textMuted" numberOfLines={1}>
               {song.artist}
             </AppText>
           ) : null}
@@ -53,17 +56,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     paddingRight: spacing.xs,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     borderRadius: radius.lg,
   },
   main: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
     paddingVertical: spacing.md,
-    paddingLeft: spacing.lg,
+    paddingLeft: spacing.md,
     minHeight: 72,
   },
-  text: { flex: 1, gap: spacing.xxs },
+  artwork: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  text: { flex: 1, gap: spacing.xs },
 });

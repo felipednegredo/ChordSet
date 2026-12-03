@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 
 import {
+  AppText,
   EmptyState,
   ErrorState,
   Fab,
@@ -39,9 +40,19 @@ export function RepertoireListScreen() {
   return (
     <Screen>
       <View style={styles.header}>
-        <ScreenHeader title="Repertórios" />
+        <ScreenHeader
+          eyebrow="ChordSet · Organização"
+          title="Repertórios"
+          subtitle="Organize suas músicas para ensaios e apresentações."
+        />
         {data?.length || search ? (
           <SearchField value={search} onChangeText={setSearch} placeholder="Buscar repertório por nome" />
+        ) : null}
+        {results ? (
+          <AppText variant="label" color="textMuted">
+            {query ? 'Resultados' : 'Suas listas'} · {results.length}{' '}
+            {results.length === 1 ? 'repertório' : 'repertórios'}
+          </AppText>
         ) : null}
       </View>
       {loading && !data ? (
@@ -88,7 +99,7 @@ const styles = StyleSheet.create({
   header: {
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.lg,
+    paddingTop: spacing.xl,
     paddingBottom: spacing.md,
   },
   list: { paddingHorizontal: spacing.lg, paddingBottom: 120 },
