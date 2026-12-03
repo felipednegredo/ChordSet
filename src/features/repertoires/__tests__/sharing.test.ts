@@ -16,7 +16,12 @@ function message(entries: unknown[], date: string | null = '2026-12-03') {
 }
 
 test('imports song content and overrides in order', () => {
-  const payload = parseSharedRepertoire(message([{ song, key: 'G', capo: 3 }, { song, key: null, capo: null }]));
+  const payload = parseSharedRepertoire(
+    message([
+      { song, key: 'G', capo: 3 },
+      { song, key: null, capo: null },
+    ]),
+  );
   expect(payload.entries[0]).toMatchObject({ song, key: 'G', capo: 3 });
   expect(payload.entries[1]).toMatchObject({ key: null, capo: null });
 });
@@ -25,5 +30,7 @@ test('rejects invalid version, date and malformed entries before writing', () =>
   expect(() => parseSharedRepertoire('CHORDSET:2\n{}')).toThrow();
   expect(() => parseSharedRepertoire(message([], '2026-02-30'))).toThrow();
   expect(() => parseSharedRepertoire(message([{ song, key: 'G', capo: -1 }]))).toThrow();
-  expect(() => parseSharedRepertoire(message([{ song: { ...song, content: '' }, key: null, capo: null }]))).toThrow();
+  expect(() =>
+    parseSharedRepertoire(message([{ song: { ...song, content: '' }, key: null, capo: null }])),
+  ).toThrow();
 });

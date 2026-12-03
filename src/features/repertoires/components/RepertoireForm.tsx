@@ -109,7 +109,9 @@ export function RepertoireForm({
       </View>
       {library && (
         <View style={styles.group}>
-          <AppText variant="label" color="accent">02 · Músicas</AppText>
+          <AppText variant="label" color="accent">
+            02 · Músicas
+          </AppText>
           <AppText variant="title">{selected.length} selecionadas</AppText>
           <AppText color="textMuted">Toque para selecionar na ordem em que deseja tocar.</AppText>
           <SearchField value={search} onChangeText={setSearch} placeholder="Buscar na biblioteca" />
@@ -125,21 +127,33 @@ export function RepertoireForm({
                     ids.includes(song.id) ? ids.filter((id) => id !== song.id) : [...ids, song.id],
                   )
                 }
-                style={[styles.song, { backgroundColor: colors.surface, borderColor: order >= 0 ? colors.accent : colors.border }]}
+                style={[
+                  styles.song,
+                  {
+                    backgroundColor: colors.surface,
+                    borderColor: order >= 0 ? colors.accent : colors.border,
+                  },
+                ]}
               >
                 <AppText color={order >= 0 ? 'accent' : 'textMuted'} variant="heading">
                   {order >= 0 ? order + 1 : '+'}
                 </AppText>
                 <View style={{ flex: 1 }}>
                   <AppText variant="bodyStrong">{song.title}</AppText>
-                  <AppText variant="caption" color="textMuted">{song.artist}</AppText>
+                  <AppText variant="caption" color="textMuted">
+                    {song.artist}
+                  </AppText>
                 </View>
                 <AppText color="accent">{song.currentKey}</AppText>
               </Pressable>
             );
           })}
-          {candidates.length > 8 && <AppText color="textMuted">Busque pelo nome para encontrar mais músicas.</AppText>}
-          {!candidates.length && <AppText color="textMuted">Nenhuma música encontrada. Você pode adicionar depois.</AppText>}
+          {candidates.length > 8 && (
+            <AppText color="textMuted">Busque pelo nome para encontrar mais músicas.</AppText>
+          )}
+          {!candidates.length && (
+            <AppText color="textMuted">Nenhuma música encontrada. Você pode adicionar depois.</AppText>
+          )}
           {selected.length > 0 && (
             <AppText color="textMuted">
               Ordem: {selected.map((id) => library.find((song) => song.id === id)?.title ?? '').join(' → ')}
@@ -148,7 +162,11 @@ export function RepertoireForm({
         </View>
       )}
       <Button
-        label={selected.length ? `Criar com ${selected.length} ${selected.length === 1 ? 'música' : 'músicas'}` : submitLabel}
+        label={
+          selected.length
+            ? `Criar com ${selected.length} ${selected.length === 1 ? 'música' : 'músicas'}`
+            : submitLabel
+        }
         icon="checkmark"
         onPress={submit}
         loading={saving}
@@ -168,6 +186,14 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   group: { gap: spacing.sm },
-  song: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md, borderWidth: 1, borderRadius: 12, minHeight: 64 },
+  song: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderRadius: 12,
+    minHeight: 64,
+  },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

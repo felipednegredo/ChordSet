@@ -36,7 +36,11 @@ function Summary({
   const hits = rows.filter((r) => r.take?.correct).length;
   const tolerance = Math.min(150, (60000 / run.bpm) * 0.2);
   const intervals = rows.filter(
-    (r) => r.delta !== null && r.take && r.take.correct !== null && rows[rows.indexOf(r) - 1]?.take?.correct != null,
+    (r) =>
+      r.delta !== null &&
+      r.take &&
+      r.take.correct !== null &&
+      rows[rows.indexOf(r) - 1]?.take?.correct != null,
   );
   const accurate = intervals.filter((r) => Math.abs(r.delta!) <= tolerance).length;
   const clarity = takes.flatMap((t) => (t?.clarity != null ? [t.clarity] : []));
@@ -177,14 +181,16 @@ export function LearnPanel({
   const tapTempo = () => {
     const now = performance.now();
     const last = tempoTaps.current[tempoTaps.current.length - 1];
-    tempoTaps.current = last === undefined || now - last > 2000 ? [now] : [...tempoTaps.current.slice(-4), now];
+    tempoTaps.current =
+      last === undefined || now - last > 2000 ? [now] : [...tempoTaps.current.slice(-4), now];
     const values = tempoTaps.current;
     if (values.length >= 2) {
       const estimate = Math.round((60000 * (values.length - 1)) / (now - values[0]));
       setBpm(String(Math.max(30, Math.min(240, estimate))));
     }
   };
-  const adjustBpm = (delta: number) => setBpm(String(Math.max(30, Math.min(240, (validBpm ? Number(bpm) : 80) + delta))));
+  const adjustBpm = (delta: number) =>
+    setBpm(String(Math.max(30, Math.min(240, (validBpm ? Number(bpm) : 80) + delta))));
   const back = useCallback(() => {
     setRun(null);
     setTakes(null);
@@ -310,10 +316,15 @@ export function LearnPanel({
                 />
               )}
               <View style={{ gap: 8, backgroundColor: colors.surface, padding: 12, borderRadius: 12 }}>
-                <AppText variant="label" color="accent">Sequência do treino</AppText>
+                <AppText variant="label" color="accent">
+                  Sequência do treino
+                </AppText>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   {targets.slice(0, 32).map((target, index) => (
-                    <View key={index} style={{ backgroundColor: colors.surfaceAlt, padding: 8, borderRadius: 8 }}>
+                    <View
+                      key={index}
+                      style={{ backgroundColor: colors.surfaceAlt, padding: 8, borderRadius: 8 }}
+                    >
                       <AppText variant="bodyStrong">{target.label}</AppText>
                     </View>
                   ))}
@@ -356,7 +367,12 @@ export function LearnPanel({
                     onDecrement={() => adjustBpm(-5)}
                     onIncrement={() => adjustBpm(5)}
                   />
-                  <Button label="Toque no ritmo · Tap BPM" variant="secondary" onPress={tapTempo} disabled={marking} />
+                  <Button
+                    label="Toque no ritmo · Tap BPM"
+                    variant="secondary"
+                    onPress={tapTempo}
+                    disabled={marking}
+                  />
                   <TextField
                     label="Andamento (30 a 240 BPM)"
                     value={bpm}
@@ -367,7 +383,12 @@ export function LearnPanel({
                   {!marking && (
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
                       {['1', '2', '4', '8'].map((value) => (
-                        <Chip key={value} label={value + ' pulsos'} selected={pattern === value} onPress={() => setPattern(value)} />
+                        <Chip
+                          key={value}
+                          label={value + ' pulsos'}
+                          selected={pattern === value}
+                          onPress={() => setPattern(value)}
+                        />
                       ))}
                     </View>
                   )}

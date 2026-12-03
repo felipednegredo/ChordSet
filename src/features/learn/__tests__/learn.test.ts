@@ -66,7 +66,6 @@ test('preserves imported verse and chorus labels when choosing a passage', () =>
   ]);
 });
 
-
 test('keeps lyrics aligned when an unsupported chord is removed', () => {
   const targets = chordTargets(['C', '???', 'G'], 0, ['primeiro', 'ignorado', 'último']);
   expect(targets.map((target) => target.lyric)).toEqual(['primeiro', 'último']);

@@ -63,16 +63,42 @@ export function RepertoireListScreen() {
 
   return (
     <Screen>
-      <Modal visible={importOpen} animationType="slide" onRequestClose={() => !importing && setImportOpen(false)}>
+      <Modal
+        visible={importOpen}
+        animationType="slide"
+        onRequestClose={() => !importing && setImportOpen(false)}
+      >
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-          <ScrollView contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={{ padding: spacing.lg, gap: spacing.md }}
+            keyboardShouldPersistTaps="handled"
+          >
             <AppText variant="title">Receber repertório</AppText>
             <AppText color="textMuted">
-              Copie a mensagem compartilhada pelo ChordSet e cole abaixo. Uma nova lista será criada com suas cifras, sem alterar as existentes.
+              Copie a mensagem compartilhada pelo ChordSet e cole abaixo. Uma nova lista será criada com suas
+              cifras, sem alterar as existentes.
             </AppText>
-            <TextField label="Mensagem do ChordSet" value={sharedText} onChangeText={setSharedText} multiline autoCapitalize="none" editable={!importing} />
-            <Button label="Importar cópia" icon="download-outline" onPress={receive} disabled={!sharedText.trim()} loading={importing} />
-            <Button label="Cancelar" variant="ghost" onPress={() => setImportOpen(false)} disabled={importing} />
+            <TextField
+              label="Mensagem do ChordSet"
+              value={sharedText}
+              onChangeText={setSharedText}
+              multiline
+              autoCapitalize="none"
+              editable={!importing}
+            />
+            <Button
+              label="Importar cópia"
+              icon="download-outline"
+              onPress={receive}
+              disabled={!sharedText.trim()}
+              loading={importing}
+            />
+            <Button
+              label="Cancelar"
+              variant="ghost"
+              onPress={() => setImportOpen(false)}
+              disabled={importing}
+            />
           </ScrollView>
         </SafeAreaView>
       </Modal>
@@ -82,7 +108,12 @@ export function RepertoireListScreen() {
           title="Repertórios"
           subtitle="Organize suas músicas para ensaios e apresentações."
         />
-        <Button label="Receber repertório" icon="download-outline" variant="secondary" onPress={() => setImportOpen(true)} />
+        <Button
+          label="Receber repertório"
+          icon="download-outline"
+          variant="secondary"
+          onPress={() => setImportOpen(true)}
+        />
         {data?.length || search ? (
           <SearchField value={search} onChangeText={setSearch} placeholder="Buscar repertório por nome" />
         ) : null}

@@ -45,7 +45,10 @@ export function passages(sheet: ChordSheet) {
       }
       if (line.kind === 'lyrics') {
         if (!line.segments.some((segment) => segment.chord)) {
-          const text = line.segments.map((segment) => segment.lyrics).join('').trim();
+          const text = line.segments
+            .map((segment) => segment.lyrics)
+            .join('')
+            .trim();
           if (text && pending.length) {
             for (const index of pending) lyrics[index] = text;
             pending = [];
@@ -76,7 +79,14 @@ export function chordTargets(shapes: string[], capo: number, lyrics: string[] = 
   return shapes.flatMap((shape, index) => {
     const chord = chordPitches(shape);
     return chord
-      ? [{ shape, label: shape, pitches: chord.pitchClasses.map((p) => mod12(p + capo)), lyric: lyrics[index] }]
+      ? [
+          {
+            shape,
+            label: shape,
+            pitches: chord.pitchClasses.map((p) => mod12(p + capo)),
+            lyric: lyrics[index],
+          },
+        ]
       : [];
   });
 }
