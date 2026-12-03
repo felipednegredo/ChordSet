@@ -11,11 +11,17 @@ import { RepertoireForm } from '../components/RepertoireForm';
 
 export function NewRepertoireScreen() {
   const router = useRouter();
-  const { repertoires } = useRepositories();
-
-  const create = async (input: RepertoireInput) => {
+  const { repertoires, songs } = useRepositories();
+  const { data: library, loading, error, reload } = useAsyncResource(useCallback(() => songs.list(), [songs]));
+  const create = async (input: RepertoireInput, selected: string[] = []) => {
     try {
       const repertoire = await repertoires.create(input);
+      try {
+        await repertoires.addSongs(repertoire.id, selected);
+      } catch (error) {
+        await repertoires.remove(repertoire.id);
+        throw error;
+      }
       router.replace({ pathname: '/repertoire/[id]', params: { id: repertoire.id } });
     } catch (error) {
       logError('createRepertoire', error);
@@ -23,8 +29,11 @@ export function NewRepertoireScreen() {
     }
   };
 
+  if (loading && !library) return <LoadingView />;
+  if (error && !library) return <ErrorState message={toUserMessage(error)} onRetry={reload} />;
   return (
     <RepertoireForm
+      library={library ?? []}
       initialValue={{ name: '', date: null }}
       submitLabel="Criar repertório"
       onSubmit={create}

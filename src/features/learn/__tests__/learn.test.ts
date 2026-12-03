@@ -61,7 +61,13 @@ test('a held note across small PCM buffers yields one attack and release', () =>
 test('preserves imported verse and chorus labels when choosing a passage', () => {
   const sheet = parseChordSheet('[Verso]\n[C]um\n[Refrão]\n[G]dois');
   expect(passages(sheet)).toEqual([
-    { label: 'Verso', chords: ['C'] },
-    { label: 'Refrão', chords: ['G'] },
+    { label: 'Verso', chords: ['C'], lyrics: ['um'] },
+    { label: 'Refrão', chords: ['G'], lyrics: ['dois'] },
   ]);
+});
+
+test('keeps lyric context aligned with repeated chord attacks', () => {
+  const section = passages(parseChordSheet('[C]primeiro [C]segundo [G]terceiro'))[0];
+  const targets = chordTargets(section.chords, 0, section.lyrics);
+  expect(targets.map((target) => target.lyrics)).toEqual(['primeiro', 'segundo', 'terceiro']);
 });

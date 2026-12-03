@@ -12,6 +12,7 @@ import { NotFoundError, ValidationError } from '../../services/errors';
 import { createId } from '../../services/id';
 import type { RepertoireInput, RepertoireRepository, RepertoireSummary } from '../../types';
 import { clampCapo, isValidKey } from '../chords';
+import { validateSongInput } from '../songs/songValidation';
 
 const ENTRY_SELECT = `
   SELECT rs.id AS entry_id, rs.repertoire_id, rs.song_id, rs.position,
@@ -61,6 +62,42 @@ export function createRepertoireRepository(db: SQLiteDatabase): RepertoireReposi
         now,
       );
       return { id, name: data.name, date: data.date, createdAt: now, updatedAt: now };
+    },
+
+    async importShared(value) {
+      const data = validateInput(value);
+      const id = createId();
+      const now = nowIso();
+      await db.withTransactionAsync(async () => {
+        await db.runAsync(
+          'INSERT INTO repertoires (id, name, date, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+          id, data.name, data.date, now, now,
+        );
+        for (let position = 0; position < value.entries.length; position++) {
+          const entry = value.entries[position];
+          const song = validateSongInput(entry.song);
+          const existing = await db.getFirstAsync<{ id: string }>(
+            `SELECT id FROM songs WHERE title = ? AND artist = ? AND original_key = ? AND current_key = ?
+             AND capo = ? AND content = ? AND rhythm = ? AND tempo IS ? LIMIT 1`,
+            song.title, song.artist, song.originalKey, song.currentKey, song.capo, song.content,
+            song.rhythm, song.tempo,
+          );
+          const songId = existing?.id ?? createId();
+          if (!existing) {
+            await db.runAsync(
+              `INSERT INTO songs (id, title, artist, original_key, current_key, capo, content, rhythm, tempo,
+               favorite, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
+              songId, song.title, song.artist, song.originalKey, song.currentKey, song.capo,
+              song.content, song.rhythm, song.tempo, now, now,
+            );
+          }
+          await db.runAsync(
+            'INSERT INTO repertoire_songs (id, repertoire_id, song_id, position, key, capo) VALUES (?, ?, ?, ?, ?, ?)',
+            createId(), id, songId, position, entry.key, entry.capo,
+          );
+        }
+      });
+      return { id, ...data, createdAt: now, updatedAt: now };
     },
 
     async update(id, input) {

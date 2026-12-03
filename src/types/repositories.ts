@@ -28,6 +28,7 @@ export interface SongRepository {
 
 export interface RepertoireRepository {
   list(): Promise<RepertoireSummary[]>;
+  importShared(value: import('../features/repertoires/sharing').SharedRepertoire): Promise<Repertoire>;
   getById(id: string): Promise<Repertoire | null>;
   create(input: RepertoireInput): Promise<Repertoire>;
   update(id: string, input: RepertoireInput): Promise<Repertoire>;

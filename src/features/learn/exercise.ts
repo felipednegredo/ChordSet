@@ -14,35 +14,51 @@ export interface Target {
   shape: string;
   pitches: number[];
   midi?: number;
+  lyrics?: string;
 }
 
 export function passages(sheet: ChordSheet) {
-  const result: { label: string; chords: string[] }[] = [];
+  const result: { label: string; chords: string[]; lyrics: string[] }[] = [];
   for (const section of sheet.sections) {
     let label = section.label;
     let chords: string[] = [];
+    let lyrics: string[] = [];
     function flush() {
-      if (chords.length) result.push({ label: label ?? `Trecho ${result.length + 1}`, chords });
+      if (chords.length) result.push({ label: label ?? `Trecho ${result.length + 1}`, chords, lyrics });
       chords = [];
+      lyrics = [];
     }
     for (const line of section.lines) {
       if (line.kind === 'label') {
         flush();
         label = line.text;
       }
-      if (line.kind === 'chords') chords.push(...line.chords.map((item) => item.chord));
-      if (line.kind === 'lyrics')
-        for (const segment of line.segments) if (segment.chord) chords.push(segment.chord);
+      if (line.kind === 'chords') {
+        chords.push(...line.chords.map((item) => item.chord));
+        lyrics.push(...line.chords.map(() => ''));
+      }
+      if (line.kind === 'lyrics') {
+        for (const segment of line.segments) {
+          if (segment.chord) {
+            chords.push(segment.chord);
+            lyrics.push(segment.lyrics);
+          } else if (lyrics.length) {
+            lyrics[lyrics.length - 1] += ' ' + segment.lyrics;
+          }
+        }
+      }
     }
     flush();
   }
   return result;
 }
 
-export function chordTargets(shapes: string[], capo: number): Target[] {
-  return shapes.flatMap((shape) => {
+export function chordTargets(shapes: string[], capo: number, lyrics?: string[]): Target[] {
+  return shapes.flatMap((shape, index) => {
     const chord = chordPitches(shape);
-    return chord ? [{ shape, label: shape, pitches: chord.pitchClasses.map((p) => mod12(p + capo)) }] : [];
+    return chord
+      ? [{ shape, label: shape, pitches: chord.pitchClasses.map((p) => mod12(p + capo)), lyrics: lyrics?.[index]?.trim() }]
+      : [];
   });
 }
 
