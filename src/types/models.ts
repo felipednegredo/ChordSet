@@ -15,12 +15,14 @@ export interface Song {
   rhythm: string;
   /** Tempo in BPM for the strumming pattern, null when unset. */
   tempo: number | null;
+  /** Web page the song was imported from, '' when unknown. */
+  sourceUrl: string;
   favorite: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
-export type SongSummary = Omit<Song, 'content' | 'rhythm' | 'tempo'>;
+export type SongSummary = Omit<Song, 'content' | 'rhythm' | 'tempo' | 'sourceUrl'>;
 
 export interface SongInput {
   title: string;
@@ -31,6 +33,7 @@ export interface SongInput {
   content: string;
   rhythm?: string;
   tempo?: number | null;
+  sourceUrl?: string;
   favorite?: boolean;
 }
 

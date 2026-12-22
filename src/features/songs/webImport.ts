@@ -4,9 +4,9 @@ import { clampCapo, isChordLine, isValidKey, parseChord } from '../chords';
 /**
  * Imports a chord sheet from a web page (Cifra Club, Cifras, or any site that
  * shows the cifra inside a <pre> block). The page is downloaded once; the song
- * is then stored locally and works offline like any other. When the site
- * refuses the plain download (anti-bot protection), the page is loaded in a
- * hidden WebView instead: see `hooks/usePageLoader.tsx`.
+ * is then stored locally and works offline like any other. When the site refuses
+ * the download, the app stops: the person opens the page in the browser and
+ * shares or pastes the text (see {@link readSharedText}).
  *
  * Parsing is pure TypeScript (no DOM in React Native) so it is unit tested
  * with HTML fixtures.
@@ -27,21 +27,23 @@ export interface ImportedSong {
 const MAX_HTML_LENGTH = 3_000_000;
 const TIMEOUT_MS = 15_000;
 
+export type ImportFailure = 'address' | 'offline' | 'blocked' | 'missing' | 'no-sheet' | 'server';
+
 export class ImportError extends AppError {
-  constructor(message: string, cause?: unknown) {
+  constructor(
+    message: string,
+    readonly reason: ImportFailure,
+    cause?: unknown,
+  ) {
     super(message, 'network', cause);
     this.name = 'ImportError';
   }
 }
 
-/**
- * Without a browser User-Agent, sites behind anti-bot protection (Cifra Club
- * included) answer 403 to the default "okhttp/x" agent of React Native.
- */
-const BROWSER_HEADERS = {
-  'User-Agent':
-    'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Mobile Safari/537.36',
-  Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+/** The app says who it is, so each site can decide whether to answer. */
+const HEADERS = {
+  'User-Agent': 'ChordSet (Android; importa uma cifra a pedido do usuario)',
+  Accept: 'text/html,application/xhtml+xml;q=0.9,*/*;q=0.8',
   'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8',
 };
 
@@ -63,23 +65,6 @@ export function normalizeImportUrl(input: string): string | null {
 export function hostOf(url: string): string {
   return (/^https?:\/\/([^/?#:]+)/i.exec(url)?.[1] ?? '').toLowerCase().replace(/^(www|m)\./, '');
 }
-
-/**
- * Addresses to try, in order. Cifra Club serves the same cifra at the song
- * root ("/artista/musica/") and at "/artista/musica/principal.html"; when one
- * is blocked or missing the other usually works.
- */
-export function importUrlCandidates(url: string): string[] {
-  const candidates = [url];
-  if (hostOf(url) === 'cifraclub.com.br') {
-    const root = url.replace(/\/principal\.html(?=$|\?)/i, '/');
-    if (root !== url) candidates.push(root);
-  }
-  return candidates;
-}
-
-/** Statuses for which trying the next candidate address may help. */
-const RETRY_STATUSES = new Set([403, 404, 429, 503]);
 
 const NAMED_ENTITIES: Record<string, string> = {
   amp: '&',
@@ -230,7 +215,8 @@ export function parseSongPage(html: string, url: string): ImportedSong {
   const pre = largestPre(html);
   if (!pre || !pre.trim()) {
     throw new ImportError(
-      'Não encontrei uma cifra nesta página. Abra a página da música (não a do artista) ou copie e cole o texto.',
+      'Não encontrei uma cifra nesta página. Abra a página da música (não a do artista) ou cole o texto da cifra.',
+      'no-sheet',
     );
   }
   const content = cleanSheetText(pre);
@@ -259,132 +245,82 @@ export function parseSongPage(html: string, url: string): ImportedSong {
   };
 }
 
-async function download(url: string, fetchImpl: typeof fetch): Promise<Response> {
+/** Reads what came from the Android share menu or was pasted: the cifra itself, not a page. */
+export function readSharedText(text: string, subject = ''): ImportedSong {
+  let body = text.replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
+  // Chrome sends the selection between quotes followed by the page address.
+  const link = /\n?[ \t]*(https?:\/\/\S+)\s*$/i.exec(body);
+  if (link) body = body.slice(0, link.index);
+  const quoted = /^\s*["“]([\s\S]*)["”]\s*$/.exec(body);
+  if (quoted) body = quoted[1];
+
+  const content = cleanSheetText(body);
+  if (!content) throw new ImportError('Não há texto para importar.', 'no-sheet');
+  const { title, artist } = splitPageTitle(subject);
+  return {
+    title,
+    artist,
+    key: findKey('', content) ?? guessKey(content),
+    capo: findCapo('', content),
+    content,
+    sourceUrl: link ? (normalizeImportUrl(link[1]) ?? '') : '',
+  };
+}
+
+/** True when the shared text is only a link (maybe with a title), so there is a page to import. */
+export function isSharedLink(text: string): boolean {
+  const lines = text
+    .trim()
+    .split('\n')
+    .filter((line) => line.trim());
+  return lines.length <= 2 && /https?:\/\/\S+\s*$/i.test(text) && !lines.some(isChordLine);
+}
+
+const OFFLINE_MESSAGE = 'Sem resposta do site. Verifique sua conexão com a internet.';
+
+async function download(url: string, fetchImpl: typeof fetch): Promise<{ status: number; html: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    return await fetchImpl(url, { signal: controller.signal, headers: BROWSER_HEADERS });
+    const response = await fetchImpl(url, { signal: controller.signal, headers: HEADERS });
+    return { status: response.status, html: await response.text() };
   } catch (error) {
-    throw new ImportError('Não foi possível baixar a página. Verifique sua conexão com a internet.', error);
+    throw new ImportError(OFFLINE_MESSAGE, 'offline', error);
   } finally {
     clearTimeout(timer);
   }
 }
 
-async function readText(response: Response): Promise<string> {
-  try {
-    return await response.text();
-  } catch (error) {
-    throw new ImportError('Não foi possível baixar a página. Verifique sua conexão com a internet.', error);
-  }
-}
+const BLOCKED_STATUSES = new Set([401, 403, 429]);
 
-/** Statuses with which anti-bot protection answers anything that is not a real browser. */
-const BLOCKED_STATUSES = new Set([401, 403, 429, 503]);
-
-/** Interstitial ("Just a moment...") served by anti-bot protection instead of the page. */
+/** Access check ("Just a moment...") sent instead of the page. */
 export function isChallengePage(html: string): boolean {
   return /cf-chl|challenge-platform|cf-turnstile|<title>\s*(?:just a moment|um momento|attention required)/i.test(
     html,
   );
 }
 
-function hasSheet(html: string): boolean {
-  return !!largestPre(html)?.trim();
-}
-
-/**
- * Script injected in the hidden WebView of `usePageLoader`. It waits for the
- * cifra (<pre>) to exist and posts the page HTML back to the app. Anti-bot
- * interstitials navigate to the real page by themselves, where the script runs
- * again; a page that never shows a cifra is posted with `found: false`.
- */
-export const PAGE_CAPTURE_SCRIPT = `(function () {
-  var tries = 0;
-  function send(found) {
-    window.ReactNativeWebView.postMessage(
-      JSON.stringify({ found: found, html: document.documentElement.outerHTML.slice(0, ${MAX_HTML_LENGTH + 1}) })
-    );
-  }
-  function check() {
-    var pres = document.getElementsByTagName('pre');
-    for (var i = 0; i < pres.length; i++) {
-      if (pres[i].textContent && pres[i].textContent.trim()) return send(true);
-    }
-    if (++tries >= 10) return send(false);
-    setTimeout(check, 300);
-  }
-  check();
-})();
-true;`;
-
-export type PageCapture =
-  | { kind: 'page'; html: string }
-  /** Keep waiting: the anti-bot check is still running and will load the real page. */
-  | { kind: 'wait' };
-
-/** Interprets a message posted by {@link PAGE_CAPTURE_SCRIPT}. */
-export function readPageCapture(data: string): PageCapture {
-  let message: { found?: unknown; html?: unknown };
-  try {
-    message = JSON.parse(data) as { found?: unknown; html?: unknown };
-  } catch {
-    return { kind: 'wait' };
-  }
-  if (typeof message.html !== 'string') return { kind: 'wait' };
-  if (message.found !== true && isChallengePage(message.html)) return { kind: 'wait' };
-  return { kind: 'page', html: message.html };
-}
-
-export const BLOCKED_MESSAGE =
-  'O site bloqueou o acesso. Tente novamente mais tarde ou copie e cole o texto da cifra.';
-
-export interface ImportOptions {
-  fetchImpl?: typeof fetch;
-  /**
-   * Loads the page in a real browser engine (hidden WebView) and resolves with
-   * its HTML. Used when the plain download is refused by anti-bot protection,
-   * which Cifra Club applies to non-browser clients whatever headers are sent.
-   */
-  loadInBrowser?: (url: string) => Promise<string>;
-}
-
-/** Downloads and parses a song page. */
-export async function importSongFromUrl(input: string, options: ImportOptions = {}): Promise<ImportedSong> {
-  const { fetchImpl = fetch, loadInBrowser } = options;
+/** Downloads a song page once and reads it. A refusal is final: nothing else is tried. */
+export async function importSongFromUrl(
+  input: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ImportedSong> {
   const url = normalizeImportUrl(input);
-  if (!url) throw new ImportError('Endereço inválido. Cole o link da página da cifra.');
+  if (!url) throw new ImportError('Endereço inválido. Cole o link da página da cifra.', 'address');
 
-  const candidates = importUrlCandidates(url);
-  let html = '';
-  let blocked = false;
-  for (let i = 0; i < candidates.length; i++) {
-    const response = await download(candidates[i], fetchImpl);
-    if (response.ok) {
-      html = await readText(response);
-      blocked = !hasSheet(html) && isChallengePage(html);
-      break;
-    }
-    const isLast = i === candidates.length - 1;
-    if (!isLast && RETRY_STATUSES.has(response.status)) continue;
-    if (loadInBrowser && BLOCKED_STATUSES.has(response.status)) {
-      blocked = true;
-      break;
-    }
-    throw new ImportError(
-      response.status === 404
-        ? 'Página não encontrada. Confira o link.'
-        : response.status === 403
-          ? 'O site bloqueou o acesso (erro 403). Tente novamente mais tarde ou copie e cole o texto da cifra.'
-          : `O site respondeu com erro (${response.status}). Tente novamente mais tarde.`,
-    );
+  const { status, html } = await download(url, fetchImpl);
+  const challenged = !largestPre(html)?.trim() && isChallengePage(html);
+  if (BLOCKED_STATUSES.has(status) || challenged) {
+    throw new ImportError('Este site não permite importar direto pelo aplicativo.', 'blocked');
   }
-
-  if (blocked && loadInBrowser) {
-    html = await loadInBrowser(url);
-    if (!hasSheet(html) && isChallengePage(html)) throw new ImportError(BLOCKED_MESSAGE);
+  if (status === 404 || status === 410) {
+    throw new ImportError('Página não encontrada. Confira o link.', 'missing');
   }
-
-  if (html.length > MAX_HTML_LENGTH) throw new ImportError('A página é grande demais para ser uma cifra.');
+  if (status < 200 || status >= 300) {
+    throw new ImportError(`O site está com problema (erro ${status}). Tente mais tarde.`, 'server');
+  }
+  if (html.length > MAX_HTML_LENGTH) {
+    throw new ImportError('A página é grande demais para ser uma cifra.', 'no-sheet');
+  }
   return parseSongPage(html, url);
 }

@@ -59,7 +59,16 @@ const isInteger = (value: unknown, min: number, max: number) =>
 const isKey = (value: unknown) => isText(value) && isValidKey(value);
 
 const isSong = (row: Row) =>
-  [row.id, row.title, row.artist, row.content, row.rhythm, row.created_at, row.updated_at].every(isText) &&
+  [
+    row.id,
+    row.title,
+    row.artist,
+    row.content,
+    row.rhythm,
+    row.source_url,
+    row.created_at,
+    row.updated_at,
+  ].every(isText) &&
   isKey(row.original_key) &&
   isKey(row.current_key) &&
   isInteger(row.capo, 0, MAX_CAPO) &&

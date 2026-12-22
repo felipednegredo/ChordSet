@@ -9,8 +9,10 @@ import { useAsyncResource } from '../../../hooks/useAsyncResource';
 import { logError, toUserMessage } from '../../../services/errors';
 import type { SongInput } from '../../../types';
 import { SongForm } from '../components/SongForm';
+import { SourceLink } from '../components/SourceLink';
 import { WebImportCard } from '../components/WebImportCard';
-import type { ImportedSong } from '../webImport';
+import { getSharedText } from '../sharedText';
+import { type ImportedSong, isSharedLink, readSharedText } from '../webImport';
 
 const EMPTY_SONG: SongInput = {
   title: '',
@@ -33,14 +35,25 @@ function fromImport(song: ImportedSong): SongInput {
     currentKey: key,
     capo: song.capo,
     content: song.content,
+    sourceUrl: song.sourceUrl,
   };
 }
 
+/** What came from the share menu: a link waits for the person to import it; a text fills the form. */
+function readShared(id: string | undefined): { value: SongInput; link: string } {
+  const shared = getSharedText(id);
+  if (!shared?.text.trim()) return { value: EMPTY_SONG, link: '' };
+  if (isSharedLink(shared.text)) return { value: EMPTY_SONG, link: shared.text.trim() };
+  return { value: fromImport(readSharedText(shared.text, shared.subject)), link: '' };
+}
+
 export function NewSongScreen() {
+  const { shared: sharedId } = useLocalSearchParams<{ shared?: string }>();
+  const [shared] = useState(() => readShared(sharedId));
   const router = useRouter();
   const { songs } = useRepositories();
   // SongForm owns its state: a new key remounts it with the imported values.
-  const [draft, setDraft] = useState({ value: EMPTY_SONG, version: 0 });
+  const [draft, setDraft] = useState({ value: shared.value, version: 0 });
 
   const create = async (input: SongInput) => {
     try {
@@ -72,7 +85,7 @@ export function NewSongScreen() {
       initialValue={draft.value}
       submitLabel="Salvar cifra"
       onSubmit={create}
-      header={<WebImportCard onImported={applyImport} />}
+      header={<WebImportCard initialUrl={shared.link} onImported={applyImport} />}
     />
   );
 }
@@ -132,6 +145,7 @@ export function EditSongScreen() {
       initialValue={song}
       submitLabel="Salvar alterações"
       onSubmit={save}
+      header={song.sourceUrl ? <SourceLink url={song.sourceUrl} /> : undefined}
       footer={<Button label="Excluir cifra" icon="trash-outline" variant="danger" onPress={confirmDelete} />}
     />
   );

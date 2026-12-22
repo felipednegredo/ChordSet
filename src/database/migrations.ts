@@ -104,4 +104,11 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 5,
+    name: 'song_source',
+    up: async (db) => {
+      await db.execAsync(`ALTER TABLE songs ADD COLUMN source_url TEXT NOT NULL DEFAULT ''`);
+    },
+  },
 ];

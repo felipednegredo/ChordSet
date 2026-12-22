@@ -15,6 +15,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ErrorState, LoadingView } from '../src/components';
 import { DATABASE_NAME } from '../src/database/constants';
 import { initializeDatabase } from '../src/database/migrate';
+import { SharedTextReceiver } from '../src/features/songs/components/SharedTextReceiver';
 import { SettingsProvider } from '../src/features/settings/SettingsProvider';
 import { AppThemeProvider, useTheme } from '../src/theme';
 
@@ -62,6 +63,7 @@ function ThemedApp() {
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <Suspense fallback={<LoadingView />}>
         <SQLiteProvider databaseName={DATABASE_NAME} onInit={initializeDatabase} useSuspense>
+          <SharedTextReceiver />
           <Stack
             screenOptions={{
               headerStyle: { backgroundColor: colors.background },

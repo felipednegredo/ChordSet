@@ -27,9 +27,9 @@ export async function insertSong(db: SQLiteDatabase, input: SongInput): Promise<
   const id = createId();
   const now = nowIso();
   await db.runAsync(
-    `INSERT INTO songs (id, title, artist, original_key, current_key, capo, content, rhythm, tempo, favorite,
+    `INSERT INTO songs (id, title, artist, original_key, current_key, capo, content, rhythm, tempo, source_url, favorite,
      created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     data.title,
     data.artist,
@@ -39,6 +39,7 @@ export async function insertSong(db: SQLiteDatabase, input: SongInput): Promise<
     data.content,
     data.rhythm,
     data.tempo,
+    input.sourceUrl ?? '',
     data.favorite ? 1 : 0,
     now,
     now,

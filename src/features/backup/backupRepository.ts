@@ -13,6 +13,7 @@ const SONG_COLUMNS = [
   'content',
   'rhythm',
   'tempo',
+  'source_url',
   'favorite',
   'created_at',
   'updated_at',

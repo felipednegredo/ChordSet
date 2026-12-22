@@ -7,11 +7,10 @@ import {
   ImportError,
   importSongFromUrl,
   isChallengePage,
-  PAGE_CAPTURE_SCRIPT,
-  readPageCapture,
-  importUrlCandidates,
+  isSharedLink,
   normalizeImportUrl,
   parseSongPage,
+  readSharedText,
 } from '../webImport';
 
 const CIFRA_CLUB_PAGE = `<!DOCTYPE html>
@@ -145,131 +144,78 @@ describe('cleanSheetText / guessKey', () => {
 });
 
 describe('importSongFromUrl', () => {
-  const response = (body: string, status = 200) =>
-    ({ ok: status >= 200 && status < 300, status, text: async () => body }) as Response;
-
-  it('downloads and parses the page', async () => {
-    const fetchMock = jest.fn().mockResolvedValue(response(CIFRA_CLUB_PAGE));
-    const song = await importSongFromUrl('cifraclub.com.br/legiao-urbana/tempo-perdido/', {
-      fetchImpl: fetchMock,
-    });
-    expect(fetchMock.mock.calls[0][0]).toBe('https://cifraclub.com.br/legiao-urbana/tempo-perdido/');
-    expect(song.title).toBe('Tempo Perdido');
-  });
-
-  it('sends browser headers and falls back to the Cifra Club song root', async () => {
-    const fetchMock = jest
-      .fn()
-      .mockResolvedValueOnce(response('', 403))
-      .mockResolvedValueOnce(response(CIFRA_CLUB_PAGE));
-    const song = await importSongFromUrl(
-      'https://www.cifraclub.com.br/joao-mano/melhor-que-a-vida/principal.html#instrument=guitar&key=8',
-      { fetchImpl: fetchMock },
-    );
-    expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
-      'https://www.cifraclub.com.br/joao-mano/melhor-que-a-vida/principal.html',
-      'https://www.cifraclub.com.br/joao-mano/melhor-que-a-vida/',
-    ]);
-    expect(fetchMock.mock.calls[0][1].headers['User-Agent']).toMatch(/^Mozilla\/5\.0/);
-    expect(song.title).toBe('Tempo Perdido');
-  });
-
-  it('only adds fallbacks for Cifra Club', () => {
-    expect(importUrlCandidates('https://site.com/a/principal.html')).toEqual([
-      'https://site.com/a/principal.html',
-    ]);
-  });
-
-  it('reports HTTP and network errors', async () => {
-    await expect(
-      importSongFromUrl('a.com/x', { fetchImpl: jest.fn().mockResolvedValue(response('', 404)) }),
-    ).rejects.toThrow('Página não encontrada');
-    await expect(
-      importSongFromUrl('a.com/x', { fetchImpl: jest.fn().mockResolvedValue(response('', 403)) }),
-    ).rejects.toThrow('bloqueou o acesso');
-    await expect(
-      importSongFromUrl('a.com/x', { fetchImpl: jest.fn().mockRejectedValue(new TypeError('offline')) }),
-    ).rejects.toThrow('Verifique sua conexão');
-    await expect(importSongFromUrl('não é link')).rejects.toThrow('Endereço inválido');
-  });
-
+  const answer = (body: string, status = 200) =>
+    jest.fn().mockResolvedValue({ status, text: async () => body } as Response);
   const CHALLENGE_PAGE =
     '<html><head><title>Just a moment...</title></head><body><script src="/cdn-cgi/challenge-platform/x.js"></script></body></html>';
 
-  it('loads the page in the browser engine when the download is blocked', async () => {
-    const fetchMock = jest.fn().mockResolvedValue(response(CHALLENGE_PAGE, 403));
-    const loadInBrowser = jest.fn().mockResolvedValue(CIFRA_CLUB_PAGE);
-    const song = await importSongFromUrl(
-      'https://www.cifraclub.com.br/led-zeppelin/stairway-to-heaven/principal.html#instrument=guitar&key=0',
-      { fetchImpl: fetchMock, loadInBrowser },
-    );
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(loadInBrowser).toHaveBeenCalledWith(
-      'https://www.cifraclub.com.br/led-zeppelin/stairway-to-heaven/principal.html',
-    );
-    expect(song.title).toBe('Tempo Perdido');
+  it('downloads the page once, saying it is ChordSet', async () => {
+    const fetchMock = answer(CIFRA_CLUB_PAGE);
+    const song = await importSongFromUrl('cifraclub.com.br/legiao-urbana/tempo-perdido/', fetchMock);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://cifraclub.com.br/legiao-urbana/tempo-perdido/');
+    expect(options.headers['User-Agent']).toMatch(/^ChordSet/);
+    expect(options.headers['User-Agent']).not.toMatch(/Mozilla|Chrome/);
+    expect(song).toMatchObject({ title: 'Tempo Perdido', sourceUrl: url });
   });
 
-  it('also uses the browser engine when the download returns a challenge page', async () => {
-    const loadInBrowser = jest.fn().mockResolvedValue(CIFRA_CLUB_PAGE);
-    const song = await importSongFromUrl('a.com/x', {
-      fetchImpl: jest.fn().mockResolvedValue(response(CHALLENGE_PAGE)),
-      loadInBrowser,
-    });
-    expect(loadInBrowser).toHaveBeenCalledWith('https://a.com/x');
-    expect(song.title).toBe('Tempo Perdido');
-  });
-
-  it('does not use the browser engine for pages that are simply missing', async () => {
-    const loadInBrowser = jest.fn();
+  it.each([
+    [401, '', 'blocked'],
+    [403, CHALLENGE_PAGE, 'blocked'],
+    [429, '', 'blocked'],
+    [503, CHALLENGE_PAGE, 'blocked'],
+    [200, CHALLENGE_PAGE, 'blocked'],
+    [404, '', 'missing'],
+    [500, '', 'server'],
+    [200, '<p>sem cifra</p>', 'no-sheet'],
+  ])('status %s %s stops at once: %s', async (status, body, reason) => {
+    const fetchMock = answer(body, status);
     await expect(
-      importSongFromUrl('a.com/x', {
-        fetchImpl: jest.fn().mockResolvedValue(response('', 404)),
-        loadInBrowser,
-      }),
-    ).rejects.toThrow('Página não encontrada');
-    expect(loadInBrowser).not.toHaveBeenCalled();
+      importSongFromUrl('https://www.cifraclub.com.br/a/b/principal.html', fetchMock),
+    ).rejects.toMatchObject({ reason });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('reports a challenge that the browser engine could not pass', async () => {
-    await expect(
-      importSongFromUrl('a.com/x', {
-        fetchImpl: jest.fn().mockResolvedValue(response('', 403)),
-        loadInBrowser: jest.fn().mockResolvedValue(CHALLENGE_PAGE),
-      }),
-    ).rejects.toThrow('bloqueou o acesso');
+  it('tells offline and invalid addresses apart', async () => {
+    const offline = jest.fn().mockRejectedValue(new TypeError('offline'));
+    await expect(importSongFromUrl('a.com/x', offline)).rejects.toMatchObject({ reason: 'offline' });
+    await expect(importSongFromUrl('não é link', offline)).rejects.toMatchObject({ reason: 'address' });
+    expect(offline).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not take a real page for an access check', () => {
+    expect(isChallengePage(CIFRA_CLUB_PAGE)).toBe(false);
   });
 });
 
-describe('page capture (hidden WebView)', () => {
-  it('waits while the anti-bot check runs and accepts the real page', () => {
-    const challenge =
-      '<title>Just a moment...</title><script src="/cdn-cgi/challenge-platform/x.js"></script>';
-    expect(isChallengePage(challenge)).toBe(true);
-    expect(isChallengePage(CIFRA_CLUB_PAGE)).toBe(false);
-    expect(readPageCapture(JSON.stringify({ found: false, html: challenge }))).toEqual({ kind: 'wait' });
-    expect(readPageCapture('not json')).toEqual({ kind: 'wait' });
-    expect(readPageCapture(JSON.stringify({ found: true, html: CIFRA_CLUB_PAGE }))).toEqual({
-      kind: 'page',
-      html: CIFRA_CLUB_PAGE,
-    });
-    expect(readPageCapture(JSON.stringify({ found: false, html: '<p>sem cifra</p>' }))).toEqual({
-      kind: 'page',
-      html: '<p>sem cifra</p>',
+describe('readSharedText', () => {
+  const sheet = 'C             Am\n  Todos os dias quando acordo\nTom: C\nCapo na 2ª casa';
+
+  it('reads the selection Chrome shares', () => {
+    const song = readSharedText(
+      `"${sheet}"\n https://www.cifraclub.com.br/a/b/#:~:text=C,acordo`,
+      'Tempo Perdido - Legião Urbana - Cifra Club',
+    );
+    expect(song).toEqual({
+      title: 'Tempo Perdido',
+      artist: 'Legião Urbana',
+      key: 'C',
+      capo: 2,
+      content: sheet,
+      sourceUrl: 'https://www.cifraclub.com.br/a/b/',
     });
   });
 
-  it('captures the page with a script that is valid JavaScript', () => {
-    const posted: string[] = [];
-    const run = new Function('window', 'document', 'setTimeout', PAGE_CAPTURE_SCRIPT);
-    run(
-      { ReactNativeWebView: { postMessage: (data: string) => posted.push(data) } },
-      {
-        getElementsByTagName: () => [{ textContent: 'C  G\nletra' }],
-        documentElement: { outerHTML: '<html><pre>C  G</pre></html>' },
-      },
-      () => undefined,
-    );
-    expect(readPageCapture(posted[0])).toEqual({ kind: 'page', html: '<html><pre>C  G</pre></html>' });
+  it('reads plain text without title or link', () => {
+    expect(readSharedText(sheet)).toMatchObject({ title: '', artist: '', content: sheet, sourceUrl: '' });
+    expect(() => readSharedText(' \n')).toThrow('Não há texto');
+  });
+
+  it('recognises a shared page link', () => {
+    expect(isSharedLink('Tempo Perdido - Cifra Club\nhttps://www.cifraclub.com.br/a/b/')).toBe(true);
+    expect(isSharedLink('https://a.com/b')).toBe(true);
+    expect(isSharedLink(`"${sheet}"\nhttps://a.com/b`)).toBe(false);
+    expect(isSharedLink('G  D\nhttps://a.com/b')).toBe(false);
   });
 });
