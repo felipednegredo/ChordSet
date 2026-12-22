@@ -1,10 +1,17 @@
 import { useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Chip, KeyPicker, MAX_CONTENT_WIDTH, Stepper, TextField } from '../../../components';
 import { spacing } from '../../../theme';
 import type { SongInput } from '../../../types';
-import { clampCapo, extractMetadata, isValidKey, MAX_CAPO, normalizeToChordPro } from '../../chords';
+import {
+  clampCapo,
+  extractMetadata,
+  hasSameText,
+  isValidKey,
+  MAX_CAPO,
+  normalizeToChordPro,
+} from '../../chords';
 import { StrumPatternView } from '../../rhythm/components/StrumPatternView';
 import {
   clampTempo,
@@ -79,6 +86,13 @@ export function SongForm({
       if (previous.tempo == null && metadata.tempo !== undefined) next.tempo = clampTempo(metadata.tempo);
       return next;
     });
+  };
+
+  const convert = () => {
+    const converted = normalizeToChordPro(value.content);
+    // Never replace what was typed with something that lost text.
+    if (hasSameText(value.content, converted)) patch({ content: converted });
+    else Alert.alert('Cifra mantida como estava', 'A conversão perderia parte do texto.');
   };
 
   const submit = async () => {
@@ -239,7 +253,7 @@ export function SongForm({
           label="Converter para ChordPro"
           icon="color-wand-outline"
           variant="secondary"
-          onPress={() => patch({ content: normalizeToChordPro(value.content) })}
+          onPress={convert}
           disabled={!value.content.trim()}
         />
 

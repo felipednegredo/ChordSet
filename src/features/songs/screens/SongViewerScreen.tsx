@@ -17,7 +17,13 @@ import {
 import { toUserMessage } from '../../../services/errors';
 import { radius, spacing, useTheme } from '../../../theme';
 import type { RepertoireEntry } from '../../../types';
-import { collectChords, parseChordSheet, simplifySheet, transposeSheet } from '../../chords';
+import {
+  collectChords,
+  parseChordSheet,
+  simplifySheet,
+  splitLabelledSections,
+  transposeSheet,
+} from '../../chords';
 import { LearnPanel } from '../../learn/LearnPanel';
 import { RhythmPanel } from '../../rhythm/components/RhythmPanel';
 import { StrumPatternView } from '../../rhythm/components/StrumPatternView';
@@ -69,6 +75,7 @@ export function SongViewerScreen() {
     () => (sheet && display ? transposeSheet(sheet, display.semitones, display.accidental) : null),
     [sheet, display],
   );
+  const visibleSheet = useMemo(() => (transposed ? splitLabelledSections(transposed) : null), [transposed]);
   const sheetChords = useMemo(() => (transposed ? collectChords(transposed) : []), [transposed]);
   const viewOptions: ViewOptions = {
     showChords,
@@ -121,7 +128,7 @@ export function SongViewerScreen() {
   if (viewer.loading) return <LoadingView />;
   if (viewer.error && !song)
     return <ErrorState message={toUserMessage(viewer.error)} onRetry={viewer.reload} />;
-  if (viewer.notFound || !song || !transposed || !display) {
+  if (viewer.notFound || !song || !transposed || !visibleSheet || !display) {
     return (
       <EmptyState
         icon="document-outline"
@@ -215,7 +222,7 @@ export function SongViewerScreen() {
               }}
             />
           )}
-          <ChordSheetView sheet={transposed} fontSize={settings.sheetFontSize} showChords={showChords} />
+          <ChordSheetView sheet={visibleSheet} fontSize={settings.sheetFontSize} showChords={showChords} />
         </Pressable>
       </ScrollView>
 

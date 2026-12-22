@@ -4,10 +4,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import { fonts, radius, spacing, useTheme } from '../../../theme';
 import {
   type ChordSheet,
+  chordText,
   lyricsOnly,
   type PositionedChord,
+  type PositionedMark,
   type SheetLine,
   type SheetSection,
+  sortByColumn,
   toDisplayWords,
 } from '../../chords';
 
@@ -25,11 +28,11 @@ function preserveSpaces(text: string): string {
 }
 
 /** Rebuilds a chord-only line keeping the original columns (at least one space apart). */
-function layoutChordLine(chords: PositionedChord[]): string {
+function layoutChordLine(chords: PositionedChord[], marks?: PositionedMark[]): string {
   let out = '';
-  chords.forEach(({ chord, column }) => {
+  sortByColumn(chords, marks).forEach(({ text, column }) => {
     const padding = Math.max(out.length === 0 ? 0 : 1, column - out.length);
-    out += ' '.repeat(padding) + chord;
+    out += ' '.repeat(padding) + text;
   });
   return out;
 }
@@ -85,7 +88,7 @@ const SheetLineView = memo(function SheetLineView({ line, fontSize, showChords }
           style={[chordStyle, { fontFamily: fonts.mono }]}
           accessibilityLabel={`Acordes ${line.chords.map((c) => c.chord).join(', ')}`}
         >
-          {layoutChordLine(line.chords)}
+          {layoutChordLine(line.chords, line.marks)}
         </Text>
       );
 
@@ -102,7 +105,7 @@ const SheetLineView = memo(function SheetLineView({ line, fontSize, showChords }
               {word.map((token, tokenIndex) => (
                 <View key={tokenIndex}>
                   <Text style={[chordStyle, token.chord ? styles.chordGap : null]}>
-                    {token.chord ?? NBSP}
+                    {token.chord === null ? NBSP : chordText(token.chord)}
                   </Text>
                   <Text style={lyricStyle}>{preserveSpaces(token.text) || NBSP}</Text>
                 </View>

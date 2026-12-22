@@ -2,6 +2,7 @@ import {
   chordPitches,
   getChordInstrument,
   getFingerings,
+  isAnnotation,
   mod12,
   noteToSemitone,
   semitoneToNote,
@@ -59,7 +60,7 @@ export function passages(sheet: ChordSheet) {
           pending = [];
           let prefix = '';
           for (const segment of line.segments) {
-            if (segment.chord) {
+            if (segment.chord && !isAnnotation(segment.chord)) {
               chords.push(segment.chord);
               lyrics.push((prefix + segment.lyrics).trim());
               prefix = '';

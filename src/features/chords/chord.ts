@@ -24,7 +24,7 @@ const CHORD_PATTERN = /^([A-G](?:#|b)?)((?:[^/\s]|\/(?=[0-9#b+\-]))*)(?:\/([A-G]
 const QUALITY_VOCABULARY = /^(?:maj|min|mi|dim|aug|sus|add|no|omit|alt|m|M|[°ºø+\-#b]|[0-9]|\(|\)|\/|,|\.)*$/;
 
 /** Tokens that may appear on chord-only lines without being chords. */
-const NEUTRAL_TOKENS = /^(?:\|+|-+|%|\/|\(?\d+x\)?|\(?x\d+\)?|N\.?C\.?|\.{2,})$/i;
+const NEUTRAL_TOKENS = /^(?::?\|+:?|[()]+|-+|%|\/|\(?\d+x\)?|\(?x\d+\)?|N\.?C\.?|\.{2,})$/i;
 
 export function parseChord(symbol: string): ParsedChord | null {
   const match = CHORD_PATTERN.exec(symbol.trim());
@@ -40,6 +40,16 @@ export function formatChord(chord: ParsedChord): string {
 export function isChordToken(token: string): boolean {
   const chord = parseChord(token);
   return chord !== null && QUALITY_VOCABULARY.test(chord.quality);
+}
+
+/** ChordPro annotation inside brackets, e.g. "[*(2x)]". */
+export function isAnnotation(symbol: string): boolean {
+  return symbol.startsWith('*');
+}
+
+/** Text shown for a chord or annotation. */
+export function chordText(symbol: string): string {
+  return isAnnotation(symbol) ? symbol.slice(1) : symbol;
 }
 
 export function isNeutralToken(token: string): boolean {
