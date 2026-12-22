@@ -3,6 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, Chip, MAX_CONTENT_WIDTH, SegmentedControl, Stepper } from '../../components';
 import { spacing, useTheme } from '../../theme';
+import { BackupSection } from '../backup/components/BackupSection';
 import { CHORD_INSTRUMENTS, type ChordInstrumentId } from '../chords/diagrams';
 import { DEFAULT_A4, MAX_A4, MIN_A4 } from '../tuner/frequency';
 import { DEFAULT_SETTINGS, FONT_SIZE_RANGE, type ThemeMode } from './settings';
@@ -98,6 +99,10 @@ export function SettingsScreen() {
             onPress={() => updateSettings({ tunerHaptics: !settings.tunerHaptics })}
           />
         </View>
+      </Section>
+
+      <Section title="Cópia de segurança">
+        <BackupSection />
       </Section>
 
       <Button

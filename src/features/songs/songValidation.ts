@@ -28,7 +28,7 @@ export function getSongFormErrors(input: SongInput): SongFormErrors {
 }
 
 /** Normalises a song input and throws a {@link ValidationError} when invalid. */
-export function validateSongInput(input: SongInput): Required<SongInput> {
+export function validateSongInput(input: SongInput): Required<Omit<SongInput, 'sourceUrl'>> {
   const errors = getSongFormErrors(input);
   const first = Object.values(errors)[0];
   if (first) throw new ValidationError(first);

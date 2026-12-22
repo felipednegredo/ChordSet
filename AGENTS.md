@@ -1,4 +1,4 @@
-ChordSet is an Expo (SDK 57) / React Native app for musicians: chord sheets, setlists and a tuner. Android first, offline first: the only network use is the user-triggered cifra import from a web page (`src/features/songs/webImport.ts`; sites that block plain downloads are loaded in a hidden `react-native-webview`).
+ChordSet is an Expo (SDK 57) / React Native app for musicians: chord sheets, setlists and a tuner. Android first, offline first: the only network use is the user-triggered cifra import from a web page (`src/features/songs/webImport.ts`). The app identifies itself and a refusal is final: never work around a site's blocking; the person shares or pastes the text instead.
 
 ## Before changing Expo/React Native APIs
 
@@ -13,6 +13,8 @@ Expo ships breaking changes every SDK. Check the installed version in `package.j
   - `chords/` transposition, ChordPro parser, chord simplification and diagram fingering search (pure TS, unit tested)
   - `tuner/` PCM → YIN → frequency → note → cents, instruments/alternate tunings (pure TS) and `useTuner` (expo-audio)
   - `rhythm/` strumming patterns, onset detection and timing grader (pure TS) and `useRhythmPractice` (expo-audio)
+  - `backup/` `.chordset` file format and merge, trash screen, undo bar
+- `modules/` — local native modules (Kotlin): `chord-photo` (OCR) and `shared-text` (Android share menu).
 - `src/database/` — expo-sqlite migrations (`PRAGMA user_version`) and row mappers.
   Screens never write SQL: use `useRepositories()`.
 - `src/components/`, `src/theme/`, `src/hooks/`, `src/services/`, `src/types/` — shared code.

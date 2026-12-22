@@ -3,6 +3,7 @@ import type {
   ChordSegment,
   ChordSheet,
   PositionedChord,
+  PositionedMark,
   SectionKind,
   SheetLine,
   SheetMetadata,
@@ -16,12 +17,17 @@ import type {
  *  - Inline chords:            [G]Grande é o [C]Senhor
  *  - Directives:               {title: ...} {t: ...} {artist: ...} {key: ...} {capo: ...}
  *                              {comment: ...} {c: ...} {soc}/{eoc} {sov}/{eov} {sob}/{eob} {sot}/{eot}
+ *                              {start_of_chorus: Refrão 2} {start_of_chorus label="Refrão 2"}
  *  - Section labels:           [Refrão]   [Intro] G D Em C
+ *  - Bars and repeats:         ||: G D | Em C :||   (G D) (2x)
  *  - Chords over lyrics:       plain chord line followed by a lyric line (common in pasted cifras)
- *  - Comment lines:            # this line is ignored
+ *  - Annotations:              [*(2x)] is shown above the lyrics but is not a chord
+ *  - Comment lines:            # this line is not shown
  */
 
 const DIRECTIVE_PATTERN = /^\{\s*([a-zA-Z_][a-zA-Z_0-9]*)\s*(?::\s*(.*?))?\s*\}$/;
+/** ChordPro 6 attribute syntax, accepted only for sections so a lyric in braces is never hidden. */
+const SECTION_ATTRIBUTES_PATTERN = /^\{\s*([a-zA-Z_]+)\s*:?\s+label\s*=\s*["“](.*?)["”]\s*\}$/;
 const INLINE_CHORD_PATTERN = /\[([^\]]*)\]/g;
 const LEADING_LABEL_PATTERN = /^\[([^\]]+)\](.*)$/;
 
@@ -48,16 +54,27 @@ const SECTION_START: Record<string, SectionKind> = {
   start_of_chorus: 'chorus',
   start_of_verse: 'verse',
   start_of_bridge: 'bridge',
+  start_of_intro: 'intro',
+  start_of_solo: 'solo',
   start_of_tab: 'tab',
 };
 
-const SECTION_END = new Set(['end_of_chorus', 'end_of_verse', 'end_of_bridge', 'end_of_tab']);
+const SECTION_END = new Set([
+  'end_of_chorus',
+  'end_of_verse',
+  'end_of_bridge',
+  'end_of_intro',
+  'end_of_solo',
+  'end_of_tab',
+]);
 
 const DEFAULT_SECTION_LABELS: Record<SectionKind, string | null> = {
   default: null,
   verse: null,
   chorus: 'Refrão',
   bridge: 'Ponte',
+  intro: 'Intro',
+  solo: 'Solo',
   tab: 'Tablatura',
 };
 
@@ -76,22 +93,101 @@ function tokenize(line: string): TokenPosition[] {
   return tokens;
 }
 
-/** A plain line (without brackets) made only of chords and neutral tokens like "|" or "(2x)". */
-export function isChordLine(line: string): boolean {
-  if (line.includes('[') || line.trim() === '') return false;
-  const tokens = tokenize(line);
-  let chordCount = 0;
-  for (const { token } of tokens) {
-    if (isChordToken(token)) chordCount += 1;
-    else if (!isNeutralToken(token)) return false;
-  }
-  return chordCount > 0;
+/** One string of a tablature ("E|-----|"), which would otherwise look like a chord and bars. */
+const TAB_STRING = /^\s*[A-Ga-g][#b]?\s*:?\|+\s*-/;
+
+interface ChordLine {
+  chords: PositionedChord[];
+  marks: PositionedMark[];
 }
 
-function parseChordLine(line: string): PositionedChord[] {
-  return tokenize(line)
-    .filter(({ token }) => isChordToken(token))
-    .map(({ token, column }) => ({ chord: token, column }));
+/** Separates parentheses and bars written without spaces: "G|D|Em", "(G", "D)". */
+function splitGluedToken({ token, column }: TokenPosition): TokenPosition[] {
+  const out: TokenPosition[] = [];
+  let offset = column;
+  const push = (text: string) => {
+    if (text) out.push({ token: text, column: offset });
+    offset += text.length;
+  };
+  for (const part of token.split(/(:?\|+:?)/)) {
+    if (isNeutralToken(part)) {
+      push(part);
+      continue;
+    }
+    const lead = /^\(+/.exec(part)?.[0] ?? '';
+    let body = part.slice(lead.length);
+    let tail = '';
+    while (body.endsWith(')') && body.split(')').length > body.split('(').length) {
+      body = body.slice(0, -1);
+      tail += ')';
+    }
+    push(lead);
+    push(body);
+    push(tail);
+  }
+  return out;
+}
+
+/** Reads a line made only of chords and signs. Null when there is anything else in it. */
+function readChordLine(line: string): ChordLine | null {
+  if (line.includes('[') || TAB_STRING.test(line)) return null;
+  const chords: PositionedChord[] = [];
+  const marks: PositionedMark[] = [];
+  for (const { token, column } of tokenize(line).flatMap(splitGluedToken)) {
+    if (isNeutralToken(token)) marks.push({ text: token, column });
+    else if (isChordToken(token)) chords.push({ chord: token, column });
+    else return null;
+  }
+  return { chords, marks };
+}
+
+/** Same as {@link readChordLine} for lines already in ChordPro: "[G] [D] | [Em] [C] (2x)". */
+function readInlineChordLine(line: string): ChordLine | null {
+  const chords: PositionedChord[] = [];
+  const marks: PositionedMark[] = [];
+  let column = 0;
+  for (const { chord, lyrics } of parseInlineChords(line)) {
+    if (chord !== null) {
+      if (!isChordToken(chord)) return null;
+      chords.push({ chord, column });
+      column += chord.length;
+    }
+    const signs = readChordLine(lyrics);
+    if (!signs || signs.chords.length > 0) return null;
+    marks.push(...signs.marks.map((mark) => ({ ...mark, column: column + mark.column })));
+    column += lyrics.length;
+  }
+  return chords.length > 0 ? { chords, marks } : null;
+}
+
+/** A plain line (without brackets) made only of chords and neutral tokens like "|" or "(2x)". */
+export function isChordLine(line: string): boolean {
+  return (readChordLine(line)?.chords.length ?? 0) > 0;
+}
+
+function chordLine({ chords, marks }: ChordLine): SheetLine {
+  return marks.length > 0 ? { kind: 'chords', chords, marks } : { kind: 'chords', chords };
+}
+
+/** Chords and signs written above a lyric; the signs become annotations so they are kept. */
+function chordsAbove({ chords, marks }: ChordLine): PositionedChord[] {
+  return [...chords, ...marks.map(({ text, column }) => ({ chord: `*${text}`, column }))];
+}
+
+/** True when `next` is the lyric that belongs to the chord line above it. */
+function isLyricBelow(next: string | undefined): next is string {
+  return (
+    next !== undefined &&
+    next.trim() !== '' &&
+    !next.includes('[') &&
+    !next.includes('{') &&
+    !next.trimStart().startsWith('#') &&
+    !isChordLine(next)
+  );
+}
+
+function cleanLine(line: string): string {
+  return line.replace(/\t/g, '    ').replace(/\s+$/, '');
 }
 
 /** Parses a line with inline `[Chord]` annotations into segments. */
@@ -142,6 +238,11 @@ export function mergeChordsOverLyrics(chords: PositionedChord[], lyrics: string)
 }
 
 function parseDirective(line: string): { name: string; value: string } | null {
+  const labelled = SECTION_ATTRIBUTES_PATTERN.exec(line.trim());
+  if (labelled) {
+    const name = DIRECTIVE_ALIASES[labelled[1].toLowerCase()] ?? labelled[1].toLowerCase();
+    if (name in SECTION_START) return { name, value: labelled[2].trim() };
+  }
   const match = DIRECTIVE_PATTERN.exec(line.trim());
   if (!match) return null;
   const rawName = match[1].toLowerCase();
@@ -170,14 +271,14 @@ function applyMetadata(metadata: SheetMetadata, name: string, value: string): vo
 /**
  * Handles "[Refrão]" or "[Intro] G D". Returns null when the bracket is a chord.
  */
-function parseLeadingLabel(line: string): { label: string; rest: string } | null {
+function parseLeadingLabel(line: string): { label: string; rest: string; line: ChordLine } | null {
   const match = LEADING_LABEL_PATTERN.exec(line.trim());
   if (!match) return null;
   const label = match[1].trim();
   const rest = match[2];
   if (isChordToken(label)) return null;
-  if (rest.trim() === '' || isChordLine(rest)) return { label, rest };
-  return null;
+  const chords = readChordLine(rest.trim()) ?? readInlineChordLine(rest.trim());
+  return chords ? { label, rest, line: chords } : null;
 }
 
 export function parseChordSheet(source: string): ChordSheet {
@@ -200,7 +301,7 @@ export function parseChordSheet(source: string): ChordSheet {
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
 
   for (let i = 0; i < lines.length; i += 1) {
-    const raw = lines[i].replace(/\t/g, '    ').replace(/\s+$/, '');
+    const raw = cleanLine(lines[i]);
 
     const directive = parseDirective(raw);
     if (directive) {
@@ -241,26 +342,27 @@ export function parseChordSheet(source: string): ChordSheet {
     if (label) {
       pushLine({ kind: 'label', text: label.label });
       if (label.rest.trim() !== '') {
-        pushLine({ kind: 'chords', chords: parseChordLine(label.rest.trim()) });
+        pushLine(chordLine(label.line));
       }
       continue;
     }
 
-    if (isChordLine(raw)) {
-      const chords = parseChordLine(raw);
+    const plain = readChordLine(raw);
+    if (plain && plain.chords.length > 0) {
       const next = lines[i + 1];
-      const canMerge =
-        next !== undefined &&
-        next.trim() !== '' &&
-        !next.includes('[') &&
-        !next.includes('{') &&
-        !isChordLine(next);
-      if (canMerge) {
-        pushLine({ kind: 'lyrics', segments: mergeChordsOverLyrics(chords, next.replace(/\s+$/, '')) });
+      if (isLyricBelow(next)) {
+        const segments = mergeChordsOverLyrics(chordsAbove(plain), cleanLine(next));
+        pushLine({ kind: 'lyrics', segments });
         i += 1;
       } else {
-        pushLine({ kind: 'chords', chords });
+        pushLine(chordLine(plain));
       }
+      continue;
+    }
+
+    const inline = raw.includes('[') ? readInlineChordLine(raw) : null;
+    if (inline) {
+      pushLine(chordLine(inline));
       continue;
     }
 
@@ -276,12 +378,36 @@ export function extractMetadata(source: string): SheetMetadata {
   return parseChordSheet(source).metadata;
 }
 
+/** "G  D | Em (2x)" → "[G]  [D] | [Em] (2x)": signs and columns stay where they were. */
+function bracketChords({ chords, marks = [] }: { chords: PositionedChord[]; marks?: PositionedMark[] }) {
+  let out = '';
+  let column = 0;
+  for (const item of sortByColumn(chords, marks)) {
+    const gap = Math.max(item.column - column, 0);
+    out += ' '.repeat(gap) + (item.isChord ? `[${item.text}]` : item.text);
+    column += gap + item.text.length;
+  }
+  return out;
+}
+
+/** Chords and signs of a line in reading order. */
+export function sortByColumn(chords: PositionedChord[], marks: PositionedMark[] = []) {
+  return [
+    ...chords.map(({ chord, column }) => ({ text: chord, column, isChord: true })),
+    ...marks.map(({ text, column }) => ({ text, column, isChord: false })),
+  ].sort((a, b) => a.column - b.column);
+}
+
+function serializeSegments(segments: ChordSegment[]): string {
+  return segments.map((s) => `${s.chord !== null ? `[${s.chord}]` : ''}${s.lyrics}`).join('');
+}
+
 function serializeLine(line: SheetLine): string {
   switch (line.kind) {
     case 'lyrics':
-      return line.segments.map((s) => `${s.chord !== null ? `[${s.chord}]` : ''}${s.lyrics}`).join('');
+      return serializeSegments(line.segments);
     case 'chords':
-      return line.chords.map((c) => `[${c.chord}]`).join(' ');
+      return bracketChords(line);
     case 'label':
       return `[${line.text}]`;
     case 'comment':
@@ -297,12 +423,15 @@ const SECTION_DIRECTIVES: Record<Exclude<SectionKind, 'default'>, [string, strin
   verse: ['start_of_verse', 'end_of_verse'],
   chorus: ['start_of_chorus', 'end_of_chorus'],
   bridge: ['start_of_bridge', 'end_of_bridge'],
+  intro: ['start_of_intro', 'end_of_intro'],
+  solo: ['start_of_solo', 'end_of_solo'],
   tab: ['start_of_tab', 'end_of_tab'],
 };
 
 /**
- * Serialises a sheet back to ChordPro text. Used to normalise pasted
- * "chords over lyrics" cifras and, in the future, to export .chopro files.
+ * Serialises a sheet back to ChordPro text, for exporting. Lines that are not
+ * part of the sheet ("# comments") are not written: to rewrite what the person
+ * typed, use {@link normalizeToChordPro}.
  */
 export function toChordPro(sheet: ChordSheet, options: { includeMetadata?: boolean } = {}): string {
   const out: string[] = [];
@@ -331,7 +460,41 @@ export function toChordPro(sheet: ChordSheet, options: { includeMetadata?: boole
   return out.join('\n');
 }
 
-/** Converts any supported input (including chords-over-lyrics) to inline ChordPro. */
+/**
+ * Converts any supported input (including chords-over-lyrics) to inline ChordPro.
+ * Works on the text itself: only chord lines change, everything else is copied as typed.
+ */
 export function normalizeToChordPro(source: string): string {
-  return toChordPro(parseChordSheet(source), { includeMetadata: true });
+  const lines = source.replace(/\r\n?/g, '\n').split('\n');
+  const out: string[] = [];
+  let inTab = false;
+
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = cleanLine(lines[i]);
+    const directive = parseDirective(line);
+    if (directive?.name === 'start_of_tab') inTab = true;
+    else if (directive && (directive.name in SECTION_START || SECTION_END.has(directive.name))) inTab = false;
+    const label = inTab || directive ? null : /^(\s*\[[^\]]+\]\s*)(\S.*)$/.exec(line);
+    const plain = inTab || directive ? null : readChordLine(line);
+
+    if (plain && plain.chords.length > 0) {
+      const next = lines[i + 1];
+      if (isLyricBelow(next)) {
+        out.push(serializeSegments(mergeChordsOverLyrics(chordsAbove(plain), cleanLine(next))));
+        i += 1;
+      } else {
+        out.push(bracketChords(plain));
+      }
+      continue;
+    }
+    const afterLabel = label && parseLeadingLabel(line) ? readChordLine(label[2]) : null;
+    out.push(label && afterLabel ? label[1] + bracketChords(afterLabel) : line);
+  }
+  return out.join('\n');
+}
+
+/** True when both texts have the same letters, ignoring spaces, brackets and order. */
+export function hasSameText(a: string, b: string): boolean {
+  const letters = (text: string) => [...text.replace(/[\s[\]*]/g, '')].sort().join('');
+  return letters(a) === letters(b);
 }

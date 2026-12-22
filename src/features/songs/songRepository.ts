@@ -1,11 +1,12 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { createTrashActions } from '../../database/trash';
 import { mapSong, mapSongSummary, type SongRow, type SongSummaryRow } from '../../database/rows';
 import { nowIso } from '../../services/dates';
 import { NotFoundError } from '../../services/errors';
 import { createId } from '../../services/id';
 import { normalizeForSearch } from '../../services/text';
-import type { Song, SongQuery, SongRepository, SongSummary } from '../../types';
+import type { Song, SongInput, SongQuery, SongRepository, SongSummary } from '../../types';
 import { clampTempo, normalizePatternText } from '../rhythm/pattern';
 import { validateSongInput } from './songValidation';
 
@@ -20,6 +21,32 @@ function matches(song: SongSummary, text: string, field: SongQuery['field']): bo
   return title.includes(text) || artist.includes(text);
 }
 
+/** Validates and inserts a song, returning its id. */
+export async function insertSong(db: SQLiteDatabase, input: SongInput): Promise<string> {
+  const data = validateSongInput(input);
+  const id = createId();
+  const now = nowIso();
+  await db.runAsync(
+    `INSERT INTO songs (id, title, artist, original_key, current_key, capo, content, rhythm, tempo, source_url, favorite,
+     created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    id,
+    data.title,
+    data.artist,
+    data.originalKey,
+    data.currentKey,
+    data.capo,
+    data.content,
+    data.rhythm,
+    data.tempo,
+    input.sourceUrl ?? '',
+    data.favorite ? 1 : 0,
+    now,
+    now,
+  );
+  return id;
+}
+
 /** SQLite implementation of {@link SongRepository}. */
 export function createSongRepository(db: SQLiteDatabase): SongRepository {
   async function getByIdOrThrow(id: string): Promise<Song> {
@@ -30,9 +57,9 @@ export function createSongRepository(db: SQLiteDatabase): SongRepository {
 
   return {
     async list(query = {}) {
-      const where = query.favoritesOnly ? 'WHERE favorite = 1' : '';
+      const where = query.favoritesOnly ? 'AND favorite = 1' : '';
       const rows = await db.getAllAsync<SongSummaryRow>(
-        `SELECT ${SUMMARY_COLUMNS} FROM songs ${where} ORDER BY title COLLATE NOCASE ASC`,
+        `SELECT ${SUMMARY_COLUMNS} FROM songs WHERE deleted_at IS NULL ${where} ORDER BY title COLLATE NOCASE ASC`,
       );
       const songs = rows.map(mapSongSummary);
       const text = normalizeForSearch(query.text ?? '');
@@ -41,32 +68,15 @@ export function createSongRepository(db: SQLiteDatabase): SongRepository {
     },
 
     async getById(id) {
-      const row = await db.getFirstAsync<SongRow>('SELECT * FROM songs WHERE id = ?', id);
+      const row = await db.getFirstAsync<SongRow>(
+        'SELECT * FROM songs WHERE id = ? AND deleted_at IS NULL',
+        id,
+      );
       return row ? mapSong(row) : null;
     },
 
     async create(input) {
-      const data = validateSongInput(input);
-      const id = createId();
-      const now = nowIso();
-      await db.runAsync(
-        `INSERT INTO songs (id, title, artist, original_key, current_key, capo, content, rhythm, tempo, favorite,
-         created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        id,
-        data.title,
-        data.artist,
-        data.originalKey,
-        data.currentKey,
-        data.capo,
-        data.content,
-        data.rhythm,
-        data.tempo,
-        data.favorite ? 1 : 0,
-        now,
-        now,
-      );
-      return getByIdOrThrow(id);
+      return getByIdOrThrow(await insertSong(db, input));
     },
 
     async update(id, input) {
@@ -117,8 +127,14 @@ export function createSongRepository(db: SQLiteDatabase): SongRepository {
       );
     },
 
-    async remove(id) {
-      await db.runAsync('DELETE FROM songs WHERE id = ?', id);
+    async countCreatedAfter(date) {
+      const row = await db.getFirstAsync<{ total: number }>(
+        'SELECT COUNT(*) AS total FROM songs WHERE deleted_at IS NULL AND created_at > ?',
+        date ?? '',
+      );
+      return row?.total ?? 0;
     },
+
+    ...createTrashActions(db, 'songs'),
   };
 }

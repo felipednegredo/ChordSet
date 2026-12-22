@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { Alert } from 'react-native';
 
 import { Button, EmptyState, ErrorState, LoadingView } from '../../../components';
+import { TRASH_DAYS } from '../../../database/constants';
 import { useRepositories } from '../../../database/useRepositories';
 import { useAsyncResource } from '../../../hooks/useAsyncResource';
 import { logError, toUserMessage } from '../../../services/errors';
@@ -63,22 +64,29 @@ export function EditRepertoireScreen() {
   };
 
   const confirmDelete = () => {
-    Alert.alert('Excluir repertório', `"${data.name}" será excluído. As cifras continuam na biblioteca.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Excluir',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await repertoires.remove(data.id);
-            router.dismissTo('/repertoires');
-          } catch (err) {
-            logError('deleteRepertoire', err);
-            Alert.alert('Não foi possível excluir', toUserMessage(err));
-          }
+    Alert.alert(
+      'Excluir repertório',
+      `"${data.name}" irá para a lixeira por ${TRASH_DAYS} dias. As cifras continuam na biblioteca.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Excluir',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await repertoires.remove(data.id);
+              router.dismissTo({
+                pathname: '/repertoires',
+                params: { deletedId: data.id, deletedName: data.name },
+              });
+            } catch (err) {
+              logError('deleteRepertoire', err);
+              Alert.alert('Não foi possível excluir', toUserMessage(err));
+            }
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
   return (

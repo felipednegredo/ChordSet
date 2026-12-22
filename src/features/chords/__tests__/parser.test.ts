@@ -1,5 +1,19 @@
-import { isChordLine, normalizeToChordPro, parseChordSheet, parseInlineChords } from '../parser';
-import { collectChords, simplifySheet, toDisplayWords, transposeSheet } from '../sheet';
+import {
+  hasSameText,
+  isChordLine,
+  normalizeToChordPro,
+  parseChordSheet,
+  parseInlineChords,
+  toChordPro,
+} from '../parser';
+import {
+  collectChords,
+  labelKind,
+  simplifySheet,
+  splitLabelledSections,
+  toDisplayWords,
+  transposeSheet,
+} from '../sheet';
 
 const SAMPLE = `{title: Grande é o Senhor}
 {artist: Exemplo}
@@ -118,6 +132,10 @@ describe('parseChordSheet', () => {
         { chord: 'Em', column: 8 },
         { chord: 'C', column: 12 },
       ],
+      marks: [
+        { text: '|', column: 6 },
+        { text: '(2x)', column: 14 },
+      ],
     });
   });
 });
@@ -200,4 +218,120 @@ describe('normalizeToChordPro', () => {
     const source = '[G]Grande é o Senhor\n{start_of_chorus}\n[C]Digno\n{end_of_chorus}';
     expect(normalizeToChordPro(source)).toBe(source);
   });
+});
+
+describe('content is never lost', () => {
+  it('keeps bars, repeats and spacing of a labelled chord line', () => {
+    const converted = normalizeToChordPro('[Intro] G D | Em C (2x)');
+    expect(converted).toBe('[Intro] [G] [D] | [Em] [C] (2x)');
+    expect(normalizeToChordPro(converted)).toBe(converted);
+    expect(parseChordSheet(converted)).toEqual(parseChordSheet('[Intro] G D | Em C (2x)'));
+  });
+
+  it('keeps comments, unknown directives and blank lines as typed', () => {
+    const source = '# nota\n{x_meu: 1}\n\n\n{sot}\nE|--3--|\n{eot}\n  verso solto';
+    expect(normalizeToChordPro(source)).toBe(source);
+  });
+
+  it('keeps signs written above a lyric as annotations', () => {
+    const converted = normalizeToChordPro('G     | D  (2x)\nQuando a noite');
+    expect(converted).toBe('[G]Quando[*|] a[D] no[*(2x)]ite');
+    expect(collectChords(parseChordSheet(converted))).toEqual(['G', 'D']);
+    expect(transposeSheet(parseChordSheet(converted), 2)).toMatchObject({
+      sections: [
+        { lines: [{ segments: [{ chord: 'A' }, { chord: '*|' }, { chord: 'E' }, { chord: '*(2x)' }] }] },
+      ],
+    });
+  });
+
+  it('does not put chords over a comment line', () => {
+    const sheet = parseChordSheet('G  D\n# nota\nletra');
+    expect(sheet.sections[0].lines.map((line) => line.kind)).toEqual(['chords', 'lyrics']);
+  });
+
+  it('writes signs when exporting a sheet', () => {
+    expect(toChordPro(parseChordSheet('||: G  D :|| (2x)'))).toBe('||: [G]  [D] :|| (2x)');
+  });
+
+  it('notices missing text', () => {
+    expect(hasSameText('G D\nletra', '[G]le[D]tra')).toBe(true);
+    expect(hasSameText('G D (2x)', '[G] [D]')).toBe(false);
+  });
+
+  it('converts 100 generated sheets without losing text or chords', () => {
+    const chords = [
+      'G',
+      'D/F#',
+      'Em7',
+      'C7M(9)',
+      'A7/9',
+      'Bm7(b5)',
+      'F#°',
+      'Bb',
+      '(G D)',
+      '||: C :||',
+      'E|A',
+    ];
+    const words = ['Senhor', 'eu', 'vou', 'além', 'coração,', 'não', 'é', '(ooh)', 'pra', 'casa'];
+    let seed = 7;
+    const next = (max: number) => (seed = (seed * 16807) % 2147483647) % max;
+    const some = (list: string[], count: number) =>
+      Array.from({ length: count }, () => list[next(list.length)] + ' '.repeat(1 + next(6))).join('');
+    const blocks = [
+      () => `${some(chords, 1 + next(4))}\n${some(words, 1 + next(7))}`,
+      () => `[Refrão]\n${some(chords, 3)}(2x)`,
+      () => `[Intro] ${some(chords, 3)}| ${some(chords, 2)}(3x)`,
+      () => `${' '.repeat(next(9))}${some(chords, 2)}|\n${' '.repeat(next(5))}${some(words, 4)}`,
+      () => `# ${some(words, 2)}\n`,
+      () => `{sot}\nE|--${next(9)}--|\nB|-----|\n{eot}`,
+      () => `[G]${some(words, 2)}[D]${some(words, 1)}\n${some(words, 3)}`,
+      () => `{c: ${some(words, 2)}}`,
+    ];
+    for (let n = 0; n < 100; n += 1) {
+      const source = Array.from({ length: 12 }, () => blocks[next(blocks.length)]()).join('\n');
+      const converted = normalizeToChordPro(source);
+      expect(hasSameText(source, converted)).toBe(true);
+      expect(collectChords(parseChordSheet(converted))).toEqual(collectChords(parseChordSheet(source)));
+      expect(normalizeToChordPro(converted)).toBe(converted);
+    }
+  });
+});
+
+describe('common notations', () => {
+  it.each(['||: G D :||', '(G D)', 'G|D|Em|C', '(C(add9))', 'G  D  :|'])('%s is a chord line', (line) => {
+    expect(isChordLine(line)).toBe(true);
+  });
+
+  it.each(['E|-----------|', 'B|---1---|', 'e|--', '(ooh)', 'A (casa)'])('%s is not', (line) => {
+    expect(isChordLine(line)).toBe(false);
+  });
+
+  it('reads the label attribute of sections', () => {
+    expect(parseChordSheet('{start_of_chorus label="Refrão 1"}\n[G]oi\n{eoc}').sections).toMatchObject([
+      { kind: 'chorus', label: 'Refrão 1' },
+    ]);
+    expect(parseChordSheet('{soc: label="Final"}\n[G]oi\n{eoc}').sections[0].label).toBe('Final');
+  });
+});
+
+describe('labels as sections', () => {
+  it('turns pasted labels into sections until the next label', () => {
+    const sheet = splitLabelledSections(
+      parseChordSheet('[Intro] G D\n\nG\nverso\n[Refrão 2x]\nC\nrefrão\n\n[Ponte]\nD\nfim'),
+    );
+    expect(sheet.sections.map(({ kind, label }) => [kind, label])).toEqual([
+      ['intro', 'Intro'],
+      ['chorus', 'Refrão 2x'],
+      ['bridge', 'Ponte'],
+    ]);
+  });
+
+  it.each([
+    ['REFRÃO', 'chorus'],
+    ['Pré-refrão', 'default'],
+    ['Solo de guitarra', 'solo'],
+    ['Introdução', 'intro'],
+    ['Primeira Parte', 'verse'],
+    ['Final', 'default'],
+  ])('%s → %s', (label, kind) => expect(labelKind(label)).toBe(kind));
 });

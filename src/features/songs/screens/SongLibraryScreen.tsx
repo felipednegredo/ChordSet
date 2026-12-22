@@ -21,6 +21,8 @@ import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
 import { logError, toUserMessage } from '../../../services/errors';
 import { spacing } from '../../../theme';
 import type { SongSearchField, SongSummary } from '../../../types';
+import { BackupReminder } from '../../backup/components/BackupReminder';
+import { UndoDeleteBar } from '../../backup/components/UndoDeleteBar';
 import { SongListItem } from '../components/SongListItem';
 
 export function SongLibraryScreen() {
@@ -109,6 +111,7 @@ export function SongLibraryScreen() {
             />
           }
         />
+        <BackupReminder />
         <SearchField value={text} onChangeText={setText} placeholder="Buscar por título ou artista" />
         <View style={styles.filters}>
           <Chip label="Todas" selected={!favoritesOnly} onPress={() => setFavoritesOnly(false)} />
@@ -138,6 +141,8 @@ export function SongLibraryScreen() {
         ) : null}
       </View>
 
+      {/* Above the list: the floating button would cover it at the bottom. */}
+      <UndoDeleteBar actions={songs} onRestored={reload} />
       {loading && !data ? (
         <LoadingView />
       ) : error && !data ? (

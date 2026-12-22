@@ -1,8 +1,7 @@
 import { parseChord } from './chord';
 import { simplifyChord } from './harmony';
-import type { Accidental } from './notes';
-import { transposeChord } from './transpose';
-import type { ChordSegment, ChordSheet, SheetLine } from './types';
+import { type Spelling, spellChord } from './spelling';
+import type { ChordSegment, ChordSheet, SectionKind, SheetLine, SheetSection } from './types';
 
 /** Returns a new sheet with `map` applied to every chord. The input is not mutated. */
 export function mapSheetChords(sheet: ChordSheet, map: (chord: string) => string): ChordSheet {
@@ -17,7 +16,7 @@ export function mapSheetChords(sheet: ChordSheet, map: (chord: string) => string
       };
     }
     if (line.kind === 'chords') {
-      return { kind: 'chords', chords: line.chords.map((c) => ({ ...c, chord: map(c.chord) })) };
+      return { ...line, chords: line.chords.map((c) => ({ ...c, chord: map(c.chord) })) };
     }
     return line;
   };
@@ -28,19 +27,58 @@ export function mapSheetChords(sheet: ChordSheet, map: (chord: string) => string
   };
 }
 
-/** Returns a new sheet with every chord transposed. The input is not mutated. */
+/**
+ * Returns a new sheet with every chord transposed. The input is not mutated.
+ * Without transposition the chords stay as the author wrote them, unless a key is given to rewrite them.
+ */
 export function transposeSheet(
   sheet: ChordSheet,
   semitones: number,
-  accidental: Accidental = 'sharp',
+  spelling: Spelling = 'sharp',
 ): ChordSheet {
-  if (semitones % 12 === 0) return sheet;
-  return mapSheetChords(sheet, (chord) => transposeChord(chord, semitones, accidental));
+  if (semitones % 12 === 0 && typeof spelling === 'string') return sheet;
+  return mapSheetChords(sheet, (chord) => spellChord(chord, semitones, spelling));
 }
 
 /** Replaces extended chords with basic triads (see {@link simplifyChord}). */
 export function simplifySheet(sheet: ChordSheet): ChordSheet {
   return mapSheetChords(sheet, simplifyChord);
+}
+
+const LABEL_KINDS: [RegExp, SectionKind][] = [
+  [/^(?:refr[aã]o|coro|chorus)\b/, 'chorus'],
+  [/^(?:ponte|bridge)\b/, 'bridge'],
+  [/^(?:solo|interl[uú]dio|instrumental|riff)\b/, 'solo'],
+  [/^(?:intro|introdu[cç][aã]o)(?![a-z])/, 'intro'],
+  [/^(?:verso|verse|estrofe|(?:primeira|segunda|terceira|quarta) (?:parte|estrofe)|parte)\b/, 'verse'],
+];
+
+/** Section meant by a label written in the text: "Refrão 2x" → chorus. */
+export function labelKind(label: string): SectionKind {
+  const text = label.trim().toLowerCase();
+  // "\b" does not see "ã" as a letter, hence the padding after the word.
+  return LABEL_KINDS.find(([pattern]) => pattern.test(`${text} `))?.[1] ?? 'default';
+}
+
+/**
+ * Turns the labels of pasted cifras ("[Refrão]") into real sections, so they look
+ * the same as {soc}/{eoc}. A labelled section goes until the next label.
+ */
+export function splitLabelledSections(sheet: ChordSheet): ChordSheet {
+  const sections = sheet.sections.flatMap((section): SheetSection[] => {
+    if (section.kind !== 'default') return [section];
+    const parts: SheetSection[] = [{ ...section, lines: [] }];
+    for (const line of section.lines) {
+      if (line.kind === 'label') parts.push({ kind: labelKind(line.text), label: line.text, lines: [] });
+      else parts[parts.length - 1].lines.push(line);
+    }
+    if (parts.length > 1 && parts[0].lines.length === 0) {
+      parts.shift();
+      if (section.breakBefore) parts[0].breakBefore = section.breakBefore;
+    }
+    return parts;
+  });
+  return { metadata: sheet.metadata, sections };
 }
 
 /** Distinct chords of a sheet, in order of first appearance (used for the diagram strip). */

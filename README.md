@@ -1,9 +1,11 @@
 # ChordSet
 
-Aplicativo para músicos: **cifras**, **repertórios (setlists)** e **afinador**, pensado para ensaios, cultos e apresentações. Funciona offline (a internet só é usada para importar uma cifra a partir de um link, como do Cifra Club); os dados ficam no aparelho.
+Aplicativo para músicos: **cifras**, **repertórios (setlists)** e **afinador**, pensado para ensaios, cultos e apresentações. Funciona offline (a internet só é usada para importar uma cifra a partir de um link); os dados ficam no aparelho.
 
-- **Cifras** — biblioteca local com busca por título/artista, favoritas, transposição (maior/menor, sustenidos, bemóis, sétimas, baixo invertido), capo, tamanho de fonte, mostrar/esconder acordes, rolagem automática com velocidade ajustável e modo palco (toque na cifra para esconder os controles).
-- **Formato** — parser próprio inspirado no [ChordPro](https://www.chordpro.org/) (`[G]Grande é o Senhor`, `{title: …}`, `{soc}`/`{eoc}` …). Também aceita cifras coladas no formato "acordes em cima da letra" e converte para ChordPro.
+- **Cifras** — biblioteca local com busca por título/artista, favoritas, transposição (maior/menor, sustenidos, bemóis, sétimas, baixo invertido), capo, tamanho de fonte, mostrar/esconder acordes, rolagem automática com velocidade ajustável e leitura com controles ocultos (toque na cifra).
+- **Formato** — parser próprio inspirado no [ChordPro](https://www.chordpro.org/) (`[G]Grande é o Senhor`, `{title: …}`, `{soc}`/`{eoc}` …). Também aceita cifras coladas no formato "acordes em cima da letra" e converte para ChordPro sem perder compassos, repetições ou comentários.
+- **Importação** — por link, por foto (Android), colando o texto ou pelo menu **Compartilhar** do Android. O app se identifica e não insiste quando o site recusa: oferece abrir no navegador e trazer o texto.
+- **Cópia de segurança** — em Ajustes, salva e restaura um arquivo `.chordset` com cifras, repertórios e ajustes. O que é excluído fica 30 dias na lixeira.
 - **Repertórios** — músicas em ordem, com tom e capo específicos por repertório (sem alterar a biblioteca), reordenação e navegação anterior/próxima dentro da cifra.
 - **Afinador** — cromático (12 notas, Hz, cents, indicador abaixo/afinado/acima) e violão (E2 A2 D3 G3 B3 E4, automático ou corda fixa). Captura PCM do microfone com `expo-audio` e detecta a frequência com o algoritmo **YIN** implementado em TypeScript, sem WebView e sem bibliotecas GPL. Referência A4 ajustável (padrão 440 Hz).
 - **Tema escuro e claro**, botões grandes e layout limitado em largura para tablets/estantes de partitura.
@@ -16,6 +18,7 @@ Aplicativo para músicos: **cifras**, **repertórios (setlists)** e **afinador**
 | Navegação   | Expo Router 57 (abas + stack + modais)                                                        |
 | Banco local | expo-sqlite (migrations via `PRAGMA user_version`) e `expo-sqlite/kv-store` para preferências |
 | Áudio       | expo-audio (`useAudioStream` → PCM float32 do microfone)                                      |
+| Arquivos    | expo-file-system (cópia de segurança)                                                         |
 | Outros      | expo-keep-awake (tela ligada na cifra), expo-crypto (UUIDs), @expo/vector-icons               |
 | Qualidade   | ESLint 9 (`eslint-config-expo` + React Compiler rules), Prettier 3, Jest (`jest-expo`)        |
 | Build       | Expo prebuild + Gradle (GitHub Actions) ou EAS Build                                          |
@@ -86,7 +89,8 @@ app/                          # Rotas (Expo Router) — só reexportam telas de 
   song/new.tsx, song/edit.tsx, song/add-to-repertoire.tsx
   repertoire/[id].tsx         # Repertório
   repertoire/new.tsx, edit.tsx, add-songs.tsx, entry.tsx (tom/capo da música no repertório)
-  settings.tsx
+  settings.tsx, trash.tsx
+modules/                      # módulos nativos locais: chord-photo (OCR), shared-text (Compartilhar)
 src/
   components/                 # UI reutilizável (AppText, Button, Chip, Stepper, KeyPicker, …)
   database/                   # migrations.ts, migrate.ts, rows.ts (mappers), seed.ts, useRepositories.ts
@@ -95,13 +99,17 @@ src/
     songs/                    # songRepository, validação, playback (tom/capo), hooks, componentes, telas
     repertoires/              # repertoireRepository, reorder, componentes, telas
     tuner/                    # yin.ts, frequency.ts, notes.ts, pcm.ts, analyzer.ts, guitar.ts, useTuner.ts
+    backup/                   # cópia .chordset, lixeira, aviso de cópia
+    rhythm/, learn/           # levada e treino
     settings/                 # preferências (tema, fonte, rolagem, A4)
   hooks/                      # useAsyncResource, useDebouncedValue
   services/                   # erros, datas, ids, normalização de texto
   theme/                      # cores (claro/escuro), tokens, ThemeProvider
   types/                      # modelos de domínio e contratos dos repositories
 plugins/withAndroidReleaseSigning.js   # config plugin: assinatura release opcional via env
-.github/workflows/android-build.yml    # CI: checks + APK
+plugins/withAndroidVersionCode.js      # config plugin: versionCode vindo da CI
+.github/workflows/ci.yml               # verificações em PR e na branch padrão
+.github/workflows/android-build.yml    # APK
 eas.json                               # perfis development / preview / production
 ```
 
@@ -116,13 +124,13 @@ eas.json                               # perfis development / preview / producti
 
 ### Banco de dados
 
-| Tabela             | Campos                                                                                        |
-| ------------------ | --------------------------------------------------------------------------------------------- |
-| `songs`            | id, title, artist, original_key, current_key, capo, content, favorite, created_at, updated_at |
-| `repertoires`      | id, name, date, created_at, updated_at                                                        |
-| `repertoire_songs` | id, repertoire_id → repertoires (cascade), song_id → songs (cascade), position, key, capo     |
+| Tabela             | Campos                                                                                                                               |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `songs`            | id, title, artist, original_key, current_key, capo, content, rhythm, tempo, source_url, favorite, created_at, updated_at, deleted_at |
+| `repertoires`      | id, name, date, created_at, updated_at, deleted_at                                                                                   |
+| `repertoire_songs` | id, repertoire_id → repertoires (cascade), song_id → songs (cascade), position, key, capo                                            |
 
-Para alterar o schema, **adicione** uma nova migration em `src/database/migrations.ts` com a próxima versão (nunca edite uma já publicada).
+Para alterar o schema, **adicione** uma nova migration em `src/database/migrations.ts` com a próxima versão (nunca edite uma já publicada). Todas as pendentes rodam em uma única transação, depois de uma cópia do banco: se uma falhar, nada muda.
 
 ## Gerar APK
 
@@ -132,7 +140,7 @@ Para alterar o schema, **adicione** uma nova migration em `src/database/migratio
 2. Abra **Actions → Android Build → Run workflow** (método `gradle`, tipo `release`).
 3. Ao terminar, baixe o APK em **Artifacts → `chordset-android-apk`** no final da página da execução.
 
-O workflow também roda em todo push na `main` e em tags `v*` (nas tags o APK também é anexado à _Release_ do GitHub).
+O workflow também roda em tags `v*`: o APK é anexado à _Release_ do GitHub e **exige a sua keystore** (veja Secrets). Sem ela, a execução para com um aviso.
 
 ### Opção 2 — Gradle local (sem EAS)
 
@@ -175,17 +183,17 @@ base64 -w0 chordset-upload.keystore > keystore.base64.txt   # conteúdo do secre
 
 Guarde a keystore e as senhas fora do repositório (`*.keystore`/`*.jks` estão no `.gitignore`).
 
-Antes de publicar, atualize `expo.version` e `expo.android.versionCode` no `app.json` (ou use `autoIncrement` no EAS) e troque o pacote `com.chordset.app` se necessário.
+Antes de publicar, atualize `expo.version` no `app.json`. O `versionCode` cresce sozinho no GitHub Actions (número da execução × 100 + tentativa) e no EAS (`autoIncrement`). Escolha **um** dos dois caminhos para a Play Store: as numerações são independentes.
 
 ## GitHub Actions
 
-Arquivo: `.github/workflows/android-build.yml`
+`ci.yml` faz as verificações rápidas. `android-build.yml` gera o APK e reaproveita as mesmas verificações.
 
-| Gatilho                      | O que acontece                                                             |
-| ---------------------------- | -------------------------------------------------------------------------- |
-| `workflow_dispatch` (manual) | escolha `method` (`gradle`/`eas`), `build_type` (`release`/`debug`) e ABIs |
-| push na `main`               | checks + APK release via Gradle                                            |
-| tag `v*`                     | checks + APK release + anexo na GitHub Release                             |
+| Gatilho                              | O que acontece                                                                                  |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| pull request e push na branch padrão | `ci.yml`: verificações                                                                          |
+| `workflow_dispatch` (manual)         | `android-build.yml`: escolha `method` (`gradle`/`eas`), `build_type` (`release`/`debug`) e ABIs |
+| tag `v*`                             | `android-build.yml`: verificações + APK assinado com a sua chave + anexo na GitHub Release      |
 
 Jobs:
 
@@ -199,13 +207,13 @@ Jobs:
 
 Configure em **GitHub → Settings → Secrets and variables → Actions → New repository secret**. Nunca coloque tokens no código.
 
-| Secret                      | Obrigatório?           | Uso                                                                         |
-| --------------------------- | ---------------------- | --------------------------------------------------------------------------- |
-| `EXPO_TOKEN`                | só para `method = eas` | Token de acesso da Expo (expo.dev → Account settings → Access tokens)       |
-| `ANDROID_KEYSTORE_BASE64`   | opcional               | Keystore de upload em base64; sem ele o APK é assinado com a chave de debug |
-| `ANDROID_KEYSTORE_PASSWORD` | com a keystore         | Senha da keystore                                                           |
-| `ANDROID_KEY_ALIAS`         | com a keystore         | Alias da chave (ex.: `chordset`)                                            |
-| `ANDROID_KEY_PASSWORD`      | com a keystore         | Senha da chave                                                              |
+| Secret                      | Obrigatório?           | Uso                                                                                |
+| --------------------------- | ---------------------- | ---------------------------------------------------------------------------------- |
+| `EXPO_TOKEN`                | só para `method = eas` | Token de acesso da Expo (expo.dev → Account settings → Access tokens)              |
+| `ANDROID_KEYSTORE_BASE64`   | só para tags `v*`      | Keystore de upload em base64; sem ele o APK manual é assinado com a chave de debug |
+| `ANDROID_KEYSTORE_PASSWORD` | com a keystore         | Senha da keystore                                                                  |
+| `ANDROID_KEY_ALIAS`         | com a keystore         | Alias da chave (ex.: `chordset`)                                                   |
+| `ANDROID_KEY_PASSWORD`      | com a keystore         | Senha da chave                                                                     |
 
 Não há variáveis de ambiente necessárias para rodar o app: não existe backend nesta versão.
 
@@ -215,26 +223,27 @@ Não há variáveis de ambiente necessárias para rodar o app: não existe backe
 npm test
 ```
 
-Cobrem transposição de acordes, parser ChordPro (inclusive "acordes em cima da letra"), frequência ↔ nota, cents, YIN (senoides e tons com harmônicos, silêncio e ruído), pipeline de streaming do analisador, lógica de tom/capo, validação e utilitários.
+Cobrem transposição de acordes, parser ChordPro (inclusive "acordes em cima da letra"), frequência ↔ nota, cents, YIN (senoides e tons com harmônicos, silêncio e ruído), pipeline de streaming do analisador, lógica de tom/capo, validação, utilitários e, com o SQLite embutido no Node (**22.13+**), migrations, lixeira, repertórios e cópia de segurança.
 
 ## Limitações conhecidas
 
 - O afinador depende do `useAudioStream` do expo-audio (SDK 57). Em ambientes muito ruidosos a detecção automática de corda pode oscilar; use a corda fixa.
 - Reordenação de músicas no repertório usa botões ↑/↓ (sem arrastar-e-soltar).
 - Importação de arquivos `.cho`/`.chopro` ainda não tem tela (o parser e `toChordPro` já suportam).
-- Sem backup/sincronização: desinstalar o app apaga os dados.
+- Sem sincronização entre aparelhos: use a cópia de segurança antes de desinstalar ou trocar de celular.
+- Sites que recusam acesso automático não importam por link; use Compartilhar ou cole o texto.
 - iOS está preparado (bundle id, permissão de microfone), mas não foi testado nesta versão.
 
 ## Próximos passos
 
-- Importar/exportar arquivos ChordPro e backup do banco (`serializeAsync`).
-- Login, sincronização na nuvem e compartilhamento de repertórios (novas implementações dos repositories).
-- Equipes/bandas, metrônomo e diagramas de acordes.
+- Importar/exportar arquivos ChordPro.
+- Login e sincronização na nuvem (novas implementações dos repositories).
+- Equipes/bandas e metrônomo sonoro.
 - Arrastar-e-soltar no repertório e modo apresentação com pedal Bluetooth (page turner).
 
 ### Aprender uma música
 
-Abra a cifra e toque em **Aprender esta música**. Use **Acordes** para tocar uma vez cada posição do trecho, **Cordas** para conferir o diagrama corda por corda ou **Notas** para digitar uma melodia em altura real. O treino usa o microfone localmente, sem guardar gravações. O reconhecimento de acordes compara as classes de altura e não avalia o baixo de uma inversão separadamente.
+Abra a cifra e toque em **Aprender**, na barra inferior. Use **Acordes** para tocar uma vez cada posição do trecho, **Cordas** para conferir o diagrama corda por corda ou **Notas** para digitar uma melodia em altura real. O treino usa o microfone localmente, sem guardar gravações. O reconhecimento de acordes compara as classes de altura e não avalia o baixo de uma inversão separadamente.
 
 No metrônomo visual, o valor de cada entrada indica quantos pulsos esperar até a próxima. Em `2/1`, a nota soa por um pulso e o segundo é pausa. Você também pode marcar entradas e o fim do trecho por toque. Para incluir uma referência permanente no texto da cifra, use `{practice_beats_1: 2/1 2 4}` (primeiro trecho com acordes), `{tempo: 80}` e, opcionalmente, `{practice_notes: C4 D4 E4}`. O espaço entre palavras da letra não determina duração.
 

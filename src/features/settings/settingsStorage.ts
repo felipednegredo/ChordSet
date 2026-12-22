@@ -16,7 +16,7 @@ interface SyncStorage {
  * Web: the synchronous SQLite API needs cross-origin isolation, so plain
  * localStorage is used instead.
  */
-const storage: SyncStorage =
+export const storage: SyncStorage =
   Platform.OS === 'web'
     ? {
         getItemSync: (key) => globalThis.localStorage?.getItem(key) ?? null,

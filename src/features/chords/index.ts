@@ -3,6 +3,7 @@ export * from './keys';
 export * from './notes';
 export * from './parser';
 export * from './sheet';
+export * from './spelling';
 export * from './transpose';
 export * from './types';
 export * from './diagrams';

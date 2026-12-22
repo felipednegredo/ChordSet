@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Chip } from './Chip';
 import { SegmentedControl } from './SegmentedControl';
-import { KEY_ROOTS, noteToSemitone, parseKey } from '../features/chords';
+import { canonicalKey, MAJOR_KEYS, MINOR_KEYS, noteToSemitone, parseKey } from '../features/chords';
 import { spacing } from '../theme';
 
 export interface KeyPickerProps {
@@ -25,15 +25,15 @@ export function KeyPicker({ value, onChange }: KeyPickerProps) {
           { value: 'minor', label: 'Menor' },
         ]}
         value={minor ? 'minor' : 'major'}
-        onChange={(mode) => onChange(`${root ?? 'C'}${mode === 'minor' ? 'm' : ''}`)}
+        onChange={(mode) => onChange(canonicalKey(`${root ?? 'C'}${mode === 'minor' ? 'm' : ''}`))}
       />
       <View style={styles.grid}>
-        {KEY_ROOTS.map((option) => (
+        {(minor ? MINOR_KEYS : MAJOR_KEYS).map((option, semitone) => (
           <Chip
             key={option}
-            label={`${option}${minor ? 'm' : ''}`}
-            selected={rootSemitone !== null && noteToSemitone(option) === rootSemitone}
-            onPress={() => onChange(`${option}${minor ? 'm' : ''}`)}
+            label={option}
+            selected={semitone === rootSemitone}
+            onPress={() => onChange(option)}
             size="lg"
           />
         ))}

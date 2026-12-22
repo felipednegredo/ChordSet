@@ -7,18 +7,20 @@ import {
   type RepertoireRow,
   type SongSummaryRow,
 } from '../../database/rows';
+import { createTrashActions } from '../../database/trash';
 import { nowIso } from '../../services/dates';
 import { NotFoundError, ValidationError } from '../../services/errors';
 import { createId } from '../../services/id';
 import type { RepertoireInput, RepertoireRepository, RepertoireSummary } from '../../types';
 import { clampCapo, isValidKey } from '../chords';
+import { insertSong } from '../songs/songRepository';
 
 const ENTRY_SELECT = `
   SELECT rs.id AS entry_id, rs.repertoire_id, rs.song_id, rs.position,
          rs.key AS entry_key, rs.capo AS entry_capo,
          s.id, s.title, s.artist, s.original_key, s.current_key, s.capo, s.favorite, s.created_at, s.updated_at
   FROM repertoire_songs rs
-  JOIN songs s ON s.id = rs.song_id`;
+  JOIN songs s ON s.id = rs.song_id AND s.deleted_at IS NULL`;
 
 function validateInput(input: RepertoireInput): RepertoireInput {
   const name = input.name.trim();
@@ -37,14 +39,22 @@ export function createRepertoireRepository(db: SQLiteDatabase): RepertoireReposi
   const repository: RepertoireRepository = {
     async list() {
       const rows = await db.getAllAsync<RepertoireRow & { song_count: number }>(`
-        SELECT r.*, (SELECT COUNT(*) FROM repertoire_songs rs WHERE rs.repertoire_id = r.id) AS song_count
+        SELECT r.*, (
+          SELECT COUNT(*) FROM repertoire_songs rs
+          JOIN songs s ON s.id = rs.song_id AND s.deleted_at IS NULL
+          WHERE rs.repertoire_id = r.id
+        ) AS song_count
         FROM repertoires r
+        WHERE r.deleted_at IS NULL
         ORDER BY CASE WHEN r.date IS NULL THEN 1 ELSE 0 END, r.date DESC, r.created_at DESC`);
       return rows.map<RepertoireSummary>((row) => ({ ...mapRepertoire(row), songCount: row.song_count }));
     },
 
     async getById(id) {
-      const row = await db.getFirstAsync<RepertoireRow>('SELECT * FROM repertoires WHERE id = ?', id);
+      const row = await db.getFirstAsync<RepertoireRow>(
+        'SELECT * FROM repertoires WHERE id = ? AND deleted_at IS NULL',
+        id,
+      );
       return row ? mapRepertoire(row) : null;
     },
 
@@ -78,9 +88,40 @@ export function createRepertoireRepository(db: SQLiteDatabase): RepertoireReposi
       return updated;
     },
 
-    async remove(id) {
-      await db.runAsync('DELETE FROM repertoires WHERE id = ?', id);
+    async importShared(input) {
+      const data = validateInput(input);
+      const id = createId();
+      const now = nowIso();
+      await db.withTransactionAsync(async () => {
+        await db.runAsync(
+          'INSERT INTO repertoires (id, name, date, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+          id,
+          data.name,
+          data.date,
+          now,
+          now,
+        );
+        // The same song may appear twice in a setlist: it is saved once.
+        const saved = new Map<string, string>();
+        for (const [position, { song, key, capo }] of input.entries.entries()) {
+          const fingerprint = JSON.stringify(song);
+          const songId = saved.get(fingerprint) ?? (await insertSong(db, song));
+          saved.set(fingerprint, songId);
+          await db.runAsync(
+            'INSERT INTO repertoire_songs (id, repertoire_id, song_id, position, key, capo) VALUES (?, ?, ?, ?, ?, ?)',
+            createId(),
+            id,
+            songId,
+            position,
+            key,
+            capo,
+          );
+        }
+      });
+      return { id, name: data.name, date: data.date, createdAt: now, updatedAt: now };
     },
+
+    ...createTrashActions(db, 'repertoires'),
 
     async listEntries(repertoireId) {
       const rows = await db.getAllAsync<RepertoireEntryRow & SongSummaryRow>(
@@ -146,16 +187,20 @@ export function createRepertoireRepository(db: SQLiteDatabase): RepertoireReposi
 
     async reorder(repertoireId, entryIds) {
       await db.withTransactionAsync(async () => {
-        const existing = await db.getAllAsync<{ id: string }>(
-          'SELECT id FROM repertoire_songs WHERE repertoire_id = ?',
+        const existing = await db.getAllAsync<{ id: string; hidden: number }>(
+          `SELECT rs.id, s.deleted_at IS NOT NULL AS hidden FROM repertoire_songs rs
+           JOIN songs s ON s.id = rs.song_id WHERE rs.repertoire_id = ? ORDER BY rs.position ASC`,
           repertoireId,
         );
-        const known = new Set(existing.map((row) => row.id));
+        const known = new Set(existing.filter((row) => !row.hidden).map((row) => row.id));
         if (known.size !== entryIds.length || !entryIds.every((id) => known.has(id))) {
           throw new ValidationError('A lista de músicas mudou. Atualize e tente novamente.');
         }
-        for (let index = 0; index < entryIds.length; index += 1) {
-          await db.runAsync('UPDATE repertoire_songs SET position = ? WHERE id = ?', index, entryIds[index]);
+        // Songs in the trash keep their place in the list, in case they come back.
+        const visible = [...entryIds];
+        const order = existing.map((row) => (row.hidden ? row.id : visible.shift()!));
+        for (let index = 0; index < order.length; index += 1) {
+          await db.runAsync('UPDATE repertoire_songs SET position = ? WHERE id = ?', index, order[index]);
         }
         await touch(repertoireId);
       });

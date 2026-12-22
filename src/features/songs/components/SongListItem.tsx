@@ -1,6 +1,7 @@
 import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { displayKey } from '../../chords';
 import { KeyBadge } from './KeyBadge';
 import { AppText, Icon, IconButton } from '../../../components';
 import { radius, spacing, useTheme } from '../../../theme';
@@ -23,7 +24,7 @@ export const SongListItem = memo(function SongListItem({
       <Pressable
         onPress={() => onPress(song)}
         accessibilityRole="button"
-        accessibilityLabel={`${song.title}${song.artist ? `, ${song.artist}` : ''}, tom ${song.currentKey}`}
+        accessibilityLabel={`${song.title}${song.artist ? `, ${song.artist}` : ''}, tom ${displayKey(song.currentKey, song.originalKey)}`}
         style={({ pressed }) => [styles.main, { opacity: pressed ? 0.6 : 1 }]}
       >
         <View style={[styles.artwork, { backgroundColor: colors.accentMuted }]}>
@@ -39,7 +40,7 @@ export const SongListItem = memo(function SongListItem({
             </AppText>
           ) : null}
         </View>
-        <KeyBadge musicalKey={song.currentKey} capo={song.capo} />
+        <KeyBadge musicalKey={displayKey(song.currentKey, song.originalKey)} capo={song.capo} />
       </Pressable>
       <IconButton
         icon={song.favorite ? 'star' : 'star-outline'}

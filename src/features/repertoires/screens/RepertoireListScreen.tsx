@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert, FlatList, Modal, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -19,17 +19,27 @@ import { useAsyncResource } from '../../../hooks/useAsyncResource';
 import { toUserMessage } from '../../../services/errors';
 import { normalizeForSearch } from '../../../services/text';
 import { spacing, useTheme } from '../../../theme';
+import { UndoDeleteBar } from '../../backup/components/UndoDeleteBar';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { importRepertoire, parseSharedRepertoire } from '../sharing';
+import { getSharedText } from '../../songs/sharedText';
+import { parseSharedRepertoire } from '../sharing';
 import type { RepertoireSummary } from '../../../types';
 import { RepertoireCard } from '../components/RepertoireCard';
 
 export function RepertoireListScreen() {
   const router = useRouter();
-  const { repertoires, songs } = useRepositories();
+  const { repertoires } = useRepositories();
   const { colors } = useTheme();
+  const { shared } = useLocalSearchParams<{ shared?: string }>();
+  const [handledId, setHandledId] = useState<string>();
   const [importOpen, setImportOpen] = useState(false);
   const [sharedText, setSharedText] = useState('');
+  // A repertoire that arrived through the share menu opens the import with its text.
+  if (shared && shared !== handledId) {
+    setHandledId(shared);
+    setSharedText(getSharedText(shared)?.text ?? '');
+    setImportOpen(true);
+  }
   const [importing, setImporting] = useState(false);
   const { data, loading, error, reload } = useAsyncResource(
     useCallback(() => repertoires.list(), [repertoires]),
@@ -49,7 +59,7 @@ export function RepertoireListScreen() {
     setImporting(true);
     try {
       const payload = parseSharedRepertoire(sharedText);
-      const item = await importRepertoire(payload, songs, repertoires);
+      const item = await repertoires.importShared(payload);
       setSharedText('');
       setImportOpen(false);
       await reload();
@@ -124,6 +134,8 @@ export function RepertoireListScreen() {
           </AppText>
         ) : null}
       </View>
+      {/* Above the list: the floating button would cover it at the bottom. */}
+      <UndoDeleteBar actions={repertoires} onRestored={reload} />
       {loading && !data ? (
         <LoadingView />
       ) : error && !data ? (

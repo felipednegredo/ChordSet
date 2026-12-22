@@ -27,7 +27,14 @@
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
       ],
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "SEND",
+          "category": ["DEFAULT"],
+          "data": [{ "mimeType": "text/plain" }]
+        }
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -46,6 +53,7 @@
       ],
       "expo-font",
       "./plugins/withAndroidReleaseSigning",
+      "./plugins/withAndroidVersionCode",
       "expo-asset"
     ]
   }

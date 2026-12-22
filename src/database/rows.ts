@@ -12,12 +12,13 @@ export interface SongRow {
   content: string;
   rhythm: string;
   tempo: number | null;
+  source_url: string;
   favorite: number;
   created_at: string;
   updated_at: string;
 }
 
-export type SongSummaryRow = Omit<SongRow, 'content' | 'rhythm' | 'tempo'>;
+export type SongSummaryRow = Omit<SongRow, 'content' | 'rhythm' | 'tempo' | 'source_url'>;
 
 export interface RepertoireRow {
   id: string;
@@ -51,7 +52,13 @@ export function mapSongSummary(row: SongSummaryRow): SongSummary {
 }
 
 export function mapSong(row: SongRow): Song {
-  return { ...mapSongSummary(row), content: row.content, rhythm: row.rhythm, tempo: row.tempo };
+  return {
+    ...mapSongSummary(row),
+    content: row.content,
+    rhythm: row.rhythm,
+    tempo: row.tempo,
+    sourceUrl: row.source_url,
+  };
 }
 
 export function mapRepertoire(row: RepertoireRow): Repertoire {

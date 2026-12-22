@@ -1,7 +1,7 @@
 import { useKeepAwake } from 'expo-keep-awake';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
@@ -17,7 +17,14 @@ import {
 import { toUserMessage } from '../../../services/errors';
 import { radius, spacing, useTheme } from '../../../theme';
 import type { RepertoireEntry } from '../../../types';
-import { collectChords, parseChordSheet, simplifySheet, transposeSheet } from '../../chords';
+import {
+  collectChords,
+  displayKey,
+  parseChordSheet,
+  simplifySheet,
+  splitLabelledSections,
+  transposeSheet,
+} from '../../chords';
 import { LearnPanel } from '../../learn/LearnPanel';
 import { RhythmPanel } from '../../rhythm/components/RhythmPanel';
 import { StrumPatternView } from '../../rhythm/components/StrumPatternView';
@@ -30,10 +37,14 @@ import { useAutoScroll } from '../hooks/useAutoScroll';
 import { useSongViewer } from '../hooks/useSongViewer';
 import { computePlaybackDisplay } from '../playback';
 
+/** Below this height (phone lying down) the controls fold into one strip so the lyrics fit. */
+const COMPACT_HEIGHT = 500;
+
 export function SongViewerScreen() {
   useKeepAwake();
   const router = useRouter();
   const { colors } = useTheme();
+  const compact = useWindowDimensions().height < COMPACT_HEIGHT;
   const params = useLocalSearchParams<{ id: string; entryId?: string }>();
   const viewer = useSongViewer(params.id, params.entryId || undefined);
   const { settings, updateSettings } = useSettings();
@@ -46,6 +57,8 @@ export function SongViewerScreen() {
   const [controlsVisible, setControlsVisible] = useState(true);
 
   const { song } = viewer;
+  const soundingKey = displayKey(viewer.soundingKey, song?.originalKey);
+  const originalKey = displayKey(song?.originalKey ?? '', song?.originalKey);
   const { simplifyChords } = settings;
   const sheet = useMemo(() => {
     if (!song) return null;
@@ -66,9 +79,10 @@ export function SongViewerScreen() {
     [song, viewer.soundingKey, viewer.capo],
   );
   const transposed = useMemo(
-    () => (sheet && display ? transposeSheet(sheet, display.semitones, display.accidental) : null),
+    () => (sheet && display ? transposeSheet(sheet, display.semitones, display.spelling) : null),
     [sheet, display],
   );
+  const visibleSheet = useMemo(() => (transposed ? splitLabelledSections(transposed) : null), [transposed]);
   const sheetChords = useMemo(() => (transposed ? collectChords(transposed) : []), [transposed]);
   const viewOptions: ViewOptions = {
     showChords,
@@ -121,7 +135,7 @@ export function SongViewerScreen() {
   if (viewer.loading) return <LoadingView />;
   if (viewer.error && !song)
     return <ErrorState message={toUserMessage(viewer.error)} onRetry={viewer.reload} />;
-  if (viewer.notFound || !song || !transposed || !display) {
+  if (viewer.notFound || !song || !transposed || !visibleSheet || !display) {
     return (
       <EmptyState
         icon="document-outline"
@@ -134,13 +148,9 @@ export function SongViewerScreen() {
   }
 
   const { navigation, entry } = viewer;
-  const keyInfo = [
-    `Tom ${viewer.soundingKey}`,
-    viewer.capo > 0 ? `Capo ${viewer.capo} · formas em ${display.shapesKey}` : null,
-    viewer.soundingKey !== song.originalKey ? `original ${song.originalKey}` : null,
-  ]
-    .filter(Boolean)
-    .join('  ·  ');
+  // Original key, tempo and the rest are one tap away, in the panels below.
+  const keyInfo =
+    viewer.capo > 0 ? `Capo ${viewer.capo}, formas em ${display.shapesKey}` : `Tom ${soundingKey}`;
 
   return (
     <SafeAreaView edges={['bottom']} style={[styles.flex, { backgroundColor: colors.background }]}>
@@ -172,18 +182,18 @@ export function SongViewerScreen() {
           style={styles.page}
         >
           <View style={styles.titleBlock}>
-            <AppText variant="display" accessibilityRole="header">
-              {song.title}
-            </AppText>
-            {song.artist ? <AppText color="textMuted">{song.artist}</AppText> : null}
-            <View style={[styles.keyInfo, { backgroundColor: colors.accentMuted }]}>
+            <View style={styles.titleLine}>
+              <AppText variant="heading" accessibilityRole="header" numberOfLines={1} style={styles.title}>
+                {song.title}
+              </AppText>
+              <AppText color="textMuted" numberOfLines={1} style={styles.artist}>
+                {song.artist}
+              </AppText>
               <AppText variant="bodyStrong" color="accent">
                 {keyInfo}
-                {entry && entry.key !== null ? '  ·  tom do repertório' : ''}
-                {song.tempo ? `  ·  ${song.tempo} BPM` : ''}
               </AppText>
             </View>
-            {strumPattern ? (
+            {strumPattern && !compact ? (
               <View style={styles.rhythm}>
                 <AppText variant="label" color="textMuted">
                   Levada{song.tempo ? ` · ${song.tempo} BPM` : ''}
@@ -202,20 +212,7 @@ export function SongViewerScreen() {
               </View>
             ) : null}
           </View>
-          {controlsVisible && (
-            <Button
-              label="Aprender esta música"
-              icon="school-outline"
-              variant="primary"
-              style={styles.learnButton}
-              onPress={() => {
-                autoScroll.stop();
-                setPanel(null);
-                setLearning(true);
-              }}
-            />
-          )}
-          <ChordSheetView sheet={transposed} fontSize={settings.sheetFontSize} showChords={showChords} />
+          <ChordSheetView sheet={visibleSheet} fontSize={settings.sheetFontSize} showChords={showChords} />
         </Pressable>
       </ScrollView>
 
@@ -239,31 +236,43 @@ export function SongViewerScreen() {
         <View style={styles.bottom}>
           {entry ? (
             <View
-              style={[styles.setlistBar, { borderColor: colors.border, backgroundColor: colors.surface }]}
+              style={[
+                styles.setlistBar,
+                compact && styles.compactSetlistBar,
+                { borderColor: colors.border, backgroundColor: colors.surface },
+              ]}
             >
               <SetlistButton
                 direction="previous"
+                compact={compact}
                 entry={navigation.previous}
                 onPress={() => navigation.previous && goToEntry(navigation.previous)}
               />
               <SetlistButton
                 direction="next"
+                compact={compact}
                 entry={navigation.next}
                 onPress={() => navigation.next && goToEntry(navigation.next)}
               />
             </View>
           ) : null}
           <ViewerToolbar
+            compact={compact}
+            onLearn={() => {
+              autoScroll.stop();
+              setPanel(null);
+              setLearning(true);
+            }}
             onRead={() => {
               setPanel(null);
               setControlsVisible(false);
             }}
             panel={panel}
             onPanelChange={setPanel}
-            soundingKey={viewer.soundingKey}
+            soundingKey={soundingKey}
             shapesKey={display.shapesKey}
             canResetKey={viewer.isKeyOverridden}
-            resetKeyLabel={entry ? 'Usar tom da biblioteca' : `Voltar para ${song.originalKey}`}
+            resetKeyLabel={entry ? 'Usar tom da biblioteca' : `Voltar para ${originalKey}`}
             onTranspose={viewer.transpose}
             onResetKey={viewer.resetKey}
             capo={viewer.capo}
@@ -289,10 +298,12 @@ export function SongViewerScreen() {
 
 function SetlistButton({
   direction,
+  compact,
   entry,
   onPress,
 }: {
   direction: 'previous' | 'next';
+  compact: boolean;
   entry: RepertoireEntry | null;
   onPress: () => void;
 }) {
@@ -306,15 +317,18 @@ function SetlistButton({
       accessibilityLabel={entry ? `${isNext ? 'Próxima' : 'Anterior'}: ${entry.song.title}` : undefined}
       style={({ pressed }) => [
         styles.setlistButton,
+        compact && styles.compactSetlistButton,
         isNext && styles.setlistButtonNext,
         { opacity: !entry ? 0.3 : pressed ? 0.6 : 1 },
       ]}
     >
       {!isNext ? <Icon name="chevron-back" size={26} color={colors.accent} /> : null}
       <View style={[styles.flex, isNext && styles.alignEnd]}>
-        <AppText variant="caption" color="textMuted">
-          {isNext ? 'Próxima' : 'Anterior'}
-        </AppText>
+        {compact ? null : (
+          <AppText variant="caption" color="textMuted">
+            {isNext ? 'Próxima' : 'Anterior'}
+          </AppText>
+        )}
         <AppText variant="bodyStrong" numberOfLines={1}>
           {entry?.song.title ?? '—'}
         </AppText>
@@ -334,17 +348,12 @@ const styles = StyleSheet.create({
     maxWidth: MAX_CONTENT_WIDTH,
     alignSelf: 'center',
     paddingHorizontal: spacing.xl,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.xs,
   },
-  titleBlock: { gap: spacing.xs, marginBottom: spacing.xl },
-  keyInfo: {
-    alignSelf: 'flex-start',
-    marginTop: spacing.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.md,
-  },
-  learnButton: { marginBottom: spacing.lg },
+  titleBlock: { marginBottom: spacing.xs },
+  titleLine: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
+  title: { flexShrink: 1 },
+  artist: { flex: 1, flexShrink: 100 },
   diagrams: { marginTop: spacing.md },
   rhythm: { gap: spacing.xs, marginTop: spacing.md, maxWidth: 480 },
   bottom: { width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' },
@@ -355,6 +364,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: radius.lg,
   },
+  compactSetlistBar: { borderWidth: 0, marginBottom: 0 },
+  compactSetlistButton: { minHeight: 40 },
   setlistButton: {
     flex: 1,
     flexDirection: 'row',

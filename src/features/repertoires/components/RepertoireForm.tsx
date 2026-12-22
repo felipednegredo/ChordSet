@@ -5,6 +5,7 @@ import { AppText, Button, Chip, MAX_CONTENT_WIDTH, SearchField, TextField } from
 import { formatIsoDate, nextSunday, parseBrazilianDate, toIsoDate } from '../../../services/dates';
 import { spacing, useTheme } from '../../../theme';
 import type { RepertoireInput, SongSummary } from '../../../types';
+import { displayKey } from '../../chords';
 
 export interface RepertoireFormProps {
   initialValue: RepertoireInput;
@@ -144,7 +145,7 @@ export function RepertoireForm({
                     {song.artist}
                   </AppText>
                 </View>
-                <AppText color="accent">{song.currentKey}</AppText>
+                <AppText color="accent">{displayKey(song.currentKey, song.originalKey)}</AppText>
               </Pressable>
             );
           })}

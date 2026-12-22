@@ -2,14 +2,17 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 
-import { Button, EmptyState, ErrorState, LoadingView } from '../../../components';
+import { AppText, Button, EmptyState, ErrorState, LoadingView } from '../../../components';
+import { TRASH_DAYS } from '../../../database/constants';
 import { useRepositories } from '../../../database/useRepositories';
 import { useAsyncResource } from '../../../hooks/useAsyncResource';
 import { logError, toUserMessage } from '../../../services/errors';
 import type { SongInput } from '../../../types';
 import { SongForm } from '../components/SongForm';
+import { SourceLink } from '../components/SourceLink';
 import { WebImportCard } from '../components/WebImportCard';
-import type { ImportedSong } from '../webImport';
+import { getSharedText } from '../sharedText';
+import { type ImportedSong, isSharedLink, readSharedText } from '../webImport';
 
 const EMPTY_SONG: SongInput = {
   title: '',
@@ -32,14 +35,30 @@ function fromImport(song: ImportedSong): SongInput {
     currentKey: key,
     capo: song.capo,
     content: song.content,
+    sourceUrl: song.sourceUrl,
   };
 }
 
+/** What came from the share menu: a link waits for the person to import it; a text fills the form. */
+function readShared(id: string | undefined): { value: SongInput; link: string } {
+  const shared = getSharedText(id);
+  if (!shared?.text.trim()) return { value: EMPTY_SONG, link: '' };
+  if (isSharedLink(shared.text)) return { value: EMPTY_SONG, link: shared.text.trim() };
+  try {
+    return { value: fromImport(readSharedText(shared.text, shared.subject)), link: '' };
+  } catch (error) {
+    logError('readShared', error);
+    return { value: EMPTY_SONG, link: '' };
+  }
+}
+
 export function NewSongScreen() {
+  const { shared: sharedId } = useLocalSearchParams<{ shared?: string }>();
+  const [shared] = useState(() => readShared(sharedId));
   const router = useRouter();
   const { songs } = useRepositories();
   // SongForm owns its state: a new key remounts it with the imported values.
-  const [draft, setDraft] = useState({ value: EMPTY_SONG, version: 0 });
+  const [draft, setDraft] = useState({ value: shared.value, version: 0 });
 
   const create = async (input: SongInput) => {
     try {
@@ -71,7 +90,15 @@ export function NewSongScreen() {
       initialValue={draft.value}
       submitLabel="Salvar cifra"
       onSubmit={create}
-      header={<WebImportCard onImported={applyImport} />}
+      header={
+        shared.value.content ? (
+          <AppText color="textMuted" accessibilityRole="header">
+            Texto recebido. Dê um título, confira o tom e a cifra abaixo e salve.
+          </AppText>
+        ) : (
+          <WebImportCard initialUrl={shared.link} onImported={applyImport} />
+        )
+      }
     />
   );
 }
@@ -103,22 +130,26 @@ export function EditSongScreen() {
   };
 
   const confirmDelete = () => {
-    Alert.alert('Excluir cifra', `"${song.title}" também sairá de todos os repertórios.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Excluir',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await songs.remove(song.id);
-            router.dismissTo('/');
-          } catch (err) {
-            logError('deleteSong', err);
-            Alert.alert('Não foi possível excluir', toUserMessage(err));
-          }
+    Alert.alert(
+      'Excluir cifra',
+      `"${song.title}" sairá da biblioteca e dos repertórios. Você pode recuperá-la na lixeira por ${TRASH_DAYS} dias.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Excluir',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await songs.remove(song.id);
+              router.dismissTo({ pathname: '/', params: { deletedId: song.id, deletedName: song.title } });
+            } catch (err) {
+              logError('deleteSong', err);
+              Alert.alert('Não foi possível excluir', toUserMessage(err));
+            }
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
   return (
@@ -127,6 +158,7 @@ export function EditSongScreen() {
       initialValue={song}
       submitLabel="Salvar alterações"
       onSubmit={save}
+      header={song.sourceUrl ? <SourceLink url={song.sourceUrl} /> : undefined}
       footer={<Button label="Excluir cifra" icon="trash-outline" variant="danger" onPress={confirmDelete} />}
     />
   );

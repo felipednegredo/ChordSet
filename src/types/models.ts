@@ -15,12 +15,14 @@ export interface Song {
   rhythm: string;
   /** Tempo in BPM for the strumming pattern, null when unset. */
   tempo: number | null;
+  /** Web page the song was imported from, '' when unknown. */
+  sourceUrl: string;
   favorite: boolean;
   createdAt: string;
   updatedAt: string;
 }
 
-export type SongSummary = Omit<Song, 'content' | 'rhythm' | 'tempo'>;
+export type SongSummary = Omit<Song, 'content' | 'rhythm' | 'tempo' | 'sourceUrl'>;
 
 export interface SongInput {
   title: string;
@@ -31,7 +33,17 @@ export interface SongInput {
   content: string;
   rhythm?: string;
   tempo?: number | null;
+  sourceUrl?: string;
   favorite?: boolean;
+}
+
+/** Something that can still be recovered from the trash. */
+export interface DeletedItem {
+  id: string;
+  name: string;
+  detail: string;
+  /** ISO date it was deleted. */
+  deletedAt: string;
 }
 
 export type SongSearchField = 'all' | 'title' | 'artist';
@@ -69,6 +81,11 @@ export interface RepertoireEntry {
   key: string | null;
   capo: number | null;
   song: SongSummary;
+}
+
+/** A repertoire received from someone else, written in one go. */
+export interface RepertoireImport extends RepertoireInput {
+  entries: { song: SongInput; key: string | null; capo: number | null }[];
 }
 
 export interface RepertoireEntryOverrides {
