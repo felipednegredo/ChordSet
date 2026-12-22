@@ -1,0 +1,18 @@
+import subprocess as sp,re,time,sys
+S='/tmp/claude-0/s/205914593965/scratchpad/';A=S+'sdk/platform-tools/adb'
+def sh(c,t=60): return sp.run([A,'shell',c],capture_output=True,text=True,timeout=t).stdout
+def dump():
+    for _ in range(4):
+        sh('uiautomator dump /sdcard/u.xml'); x=sp.run([A,'exec-out','cat','/sdcard/u.xml'],capture_output=True,text=True).stdout
+        if '<node' in x: break
+    o=[]
+    for n in re.findall(r'<node [^>]*>',x):
+        g=lambda k:re.search(k+'="([^"]*)"',n).group(1)
+        o.append((g('text'),g('content-desc'),list(map(int,re.findall(r'\d+',g('bounds')))),g('class')))
+    return o
+def tap(s,last=False,exact=False):
+    m=[n for n in dump() if ((s==n[0] or s==n[1]) if exact else (s in n[0] or s in n[1]))]
+    if not m: print('NAO ACHEI',s); return False
+    b=m[-1 if last else 0][2]; sh(f'input tap {(b[0]+b[2])//2} {(b[1]+b[3])//2}'); time.sleep(3); return True
+def shot(n): open(S+f'droid/{n}.png','wb').write(sp.run([A,'exec-out','screencap','-p'],capture_output=True).stdout)
+def texts(): return [n[0] or n[1] for n in dump() if n[0] or n[1]]

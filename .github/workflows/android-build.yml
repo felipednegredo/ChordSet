@@ -134,6 +134,7 @@ jobs:
 
       - name: Build APK
         working-directory: android
+        shell: bash # enables pipefail, needed by the tee below
         env:
           CHORDSET_UPLOAD_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           CHORDSET_UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -141,10 +142,20 @@ jobs:
           NODE_ENV: production
         run: |
           if [ "$BUILD_TYPE" = "debug" ]; then TASK=assembleDebug; else TASK=assembleRelease; fi
-          ./gradlew "$TASK" \
-            --no-daemon \
-            -PreactNativeArchitectures="$ARCHITECTURES" \
-            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g"
+          LOG="$RUNNER_TEMP/gradle-build.log"
+          # Retry only when a plugin or dependency could not be downloaded; real build errors fail at once.
+          NETWORK_ERRORS='was not found in any of the following sources|Could not (GET|HEAD|download|resolve)|Received status code (429|5[0-9][0-9])|Read timed out|Connection reset'
+          for ATTEMPT in 1 2 3; do
+            STATUS=0
+            ./gradlew "$TASK" \
+              --no-daemon \
+              -PreactNativeArchitectures="$ARCHITECTURES" \
+              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" 2>&1 | tee "$LOG" || STATUS=$?
+            if [ "$STATUS" -eq 0 ]; then break; fi
+            if [ "$ATTEMPT" -eq 3 ] || ! grep -qE "$NETWORK_ERRORS" "$LOG"; then exit "$STATUS"; fi
+            echo "::warning::Gradle could not download a dependency (attempt $ATTEMPT of 3). Retrying in $((ATTEMPT * 30))s."
+            sleep $((ATTEMPT * 30))
+          done
 
       - name: Collect APK
         id: apk

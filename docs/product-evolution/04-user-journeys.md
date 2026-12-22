@@ -14,7 +14,7 @@ Não houve entrevistas. Tudo aqui é **hipótese (H)** apoiada no produto e em a
 | Líder de banda           | Todos com a mesma versão            | Monta → distribui → muda na hora → registra                            | Mudança não chega aos outros                        | R22, R26, R27 |
 | Professor                | Dar exercício e acompanhar          | Prepara cifra → marca trecho e andamento → envia → vê resultado        | Trecho e andamento não viajam com a cifra           | R20, R22      |
 | Estudante de instrumento | Cumprir a rotina                    | Abre → retoma de onde parou → pratica 15 min → vê a semana             | Não há retomada nem histórico                       | R09, R20      |
-| Tablet e pedal           | Não tirar as mãos                   | Conecta pedal → abre repertório → vira com o pé                        | Pedal não funciona; metade da tela fica vazia       | R08, R24      |
+| Tablet e pedal           | Não tirar as mãos                   | Conecta pedal → abre repertório → vira com o pé                        | Pedal sem suporte (A16); metade da tela fica vazia  | R08, R24      |
 
 ## Oito situações
 

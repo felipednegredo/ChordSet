@@ -1,0 +1,33 @@
+import sys;sys.path.insert(0,'/tmp/claude-0/s/205914593965/scratchpad')
+from dr import *
+sh('cmd uimode night yes');time.sleep(3)
+tap('Guia rápido do ChordSet, ');shot('cifra');b=texts();print('CIFRA',b[:22])
+sh('input keyevent 22');sh('input keyevent 93');time.sleep(1);shot('pedal');a=texts();print('PEDAL muda tela:',a!=b)
+sh('settings put system accelerometer_rotation 0; settings put system user_rotation 1');time.sleep(5);shot('paisagem');print('PAISAGEM',texts()[:25])
+sh('settings put system user_rotation 0');time.sleep(4)
+tap('Tom',exact=True);shot('tom')
+sh('input keyevent 4');time.sleep(2)
+import sys;sys.path.insert(0,'/tmp/claude-0/s/205914593965/scratchpad')
+from dr import *
+def T(x,y,w=4): sh(f'input tap {x} {y}'); time.sleep(w)
+T(900,2235,5); shot('afinador'); print('AFINADOR',[t for t in texts()][:16])
+T(540,2235); shot('repertorios')
+T(180,2235); T(450,1150,6)
+z=[n for n in dump() if n[2]==[0,0,0,0] and (n[0] or n[1])]; print('0x0:',[n[0] or n[1] for n in z])
+T(97,2225); shot('tom')
+import sys;sys.path.insert(0,'/tmp/claude-0/s/205914593965/scratchpad')
+from dr import *
+def T(x,y,w=4): sh(f'input tap {x} {y}'); time.sleep(w)
+sh('am force-stop com.chordset.app; cmd uimode night no'); sh('am start -W -n com.chordset.app/.MainActivity',90); time.sleep(12)
+T(965,313,6); print(tap('Escuro')); shot('aj'); sh('input keyevent 4'); time.sleep(4); T(450,1150,8); shot('app_escuro')
+sh('input keyevent 4');time.sleep(3)
+sh('am force-stop com.chordset.app'); sh('am start -W -n com.chordset.app/.MainActivity',90); time.sleep(12); T(450,1150,8); shot('app_escuro_frio')
+import sys;sys.path.insert(0,'/tmp/claude-0/s/205914593965/scratchpad')
+from dr import *
+from PIL import Image
+shot('k0')
+for i,(k,n) in enumerate([(93,'PageDown'),(22,'Direita'),(20,'Baixo'),(62,'Espaço')],1):
+    sh(f'input keyevent {k}'); time.sleep(3); shot(f'k{i}'); 
+c=Image.new('RGB',(2050,867),'red')
+for i in range(5): c.paste(Image.open(S+f'droid/k{i}.png').convert('RGB').resize((400,867)),(i*410,0))
+c.save(S+'droid/s4.png')

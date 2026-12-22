@@ -6,7 +6,7 @@
 
 ## 1. Onde está
 
-Versão 1.0.0, Android primeiro, 27 commits desde setembro. Biblioteca, transposição, repertórios e afinador funcionam. Treino e modo palco são parciais. Verificação automática toda verde (221 testes), mas só de lógica. **Não foi executado em Android neste estudo.**
+Versão 1.0.0, Android primeiro, 27 commits desde setembro. Biblioteca, transposição, repertórios e afinador funcionam. Treino e modo palco são parciais. Verificação automática toda verde (221 testes), mas só de lógica. O build de release compila e o app abre em emulador Android 11, onde apareceu um defeito novo: trocar o tema com o app aberto esconde os botões do topo. **Não foi testado em aparelho real.**
 
 ## 2. Pontos fortes
 

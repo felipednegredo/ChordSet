@@ -8,14 +8,15 @@
 
 ## Verificações executadas
 
-| Verificação                | Resultado                                         |
-| -------------------------- | ------------------------------------------------- |
-| `tsc --noEmit`             | Sem erros                                         |
-| `eslint --max-warnings=0`  | Sem avisos                                        |
-| `prettier --check .`       | Sem diferenças                                    |
-| `jest --ci`                | 18 suítes, 221 testes, todos passam               |
-| App via `react-native-web` | Fluxos principais percorridos, sem erro de página |
-| App em Android             | **Não executado** (ver limitações no README)      |
+| Verificação                | Resultado                                                                             |
+| -------------------------- | ------------------------------------------------------------------------------------- |
+| `tsc --noEmit`             | Sem erros                                                                             |
+| `eslint --max-warnings=0`  | Sem avisos                                                                            |
+| `prettier --check .`       | Sem diferenças                                                                        |
+| `jest --ci`                | 18 suítes, 221 testes, todos passam                                                   |
+| App via `react-native-web` | Fluxos principais percorridos, sem erro de página                                     |
+| Build de release (x86_64)  | Compila. APK de 63,7 MB, assinado com a chave de debug                                |
+| App em emulador Android 11 | Biblioteca, cifra, tom, afinador (sem áudio), repertórios e ajustes abrem, sem travar |
 
 ## Retrato por área
 
@@ -98,6 +99,8 @@ Em 360×640, a primeira seção começa a 285 px do topo e a barra a 576 px: cer
 
 ![Celular deitado: atual e proposta](assets/screenshots/comparacoes/cifra-paisagem.png)
 
+Confirmado no Android: deitado, a tela mostra título, botão e barra, sem letra ([captura](assets/screenshots/android/cifra-paisagem.png)).
+
 Arquivo: `SongViewerScreen.tsx`. → R06
 
 ### A11. Acordes largos abrem buracos na letra. Média, E
@@ -115,16 +118,33 @@ O gatilho `push` do workflow observa `main`, que não existe no remoto, e não h
 - Chips têm 40 px e o controle segmentado 44 px, abaixo dos 48 dp recomendados. → R15
 - Nenhum uso de `AccessibilityInfo`, redução de movimento ou `useWindowDimensions`. → R15, R24
 
+### A14. Trocar o tema com o app aberto esconde os botões do topo. Alta, E
+
+Visto no emulador Android 11. Em Ajustes, ao escolher "Escuro", o conteúdo muda e o cabeçalho continua claro. Os ícones favoritar, adicionar ao repertório e editar ficam claros sobre fundo claro, quase invisíveis. Acontece também quando o sistema troca de tema. Reiniciar o app corrige.
+
+![Depois da troca (esquerda) e depois de reiniciar (direita)](assets/screenshots/android/cabecalho-apos-trocar-tema.png)
+
+Arquivo: `app/_layout.tsx` (`headerStyle` do `Stack`). A causa exata não foi isolada (**H**: o cabeçalho nativo não recebe a cor nova). → R06
+
+### A15. A cifra chega partida ao leitor de tela. Alta para quem usa TalkBack, E
+
+A descrição que o Android recebe corta palavras no ponto do acorde: "Tudo, é, trans, Dm, posto, automati, G7(4), camente". Os botões da barra inferior também aparecem com área 0×0 nessa árvore, o que pode impedir o foco (**H**, falta conferir com TalkBack ligado). Arquivos: `ChordSheetView.tsx`, `ViewerToolbar.tsx`. → R06, R15
+
+### A16. Teclas de pedal têm efeito imprevisível. Média, E
+
+No emulador, com a cifra aberta: Page Down e seta direita não rolam a cifra. Seta para baixo rolou um trecho. Espaço acionou o item em foco e recolheu os controles. Testado com teclas simuladas, não com pedal real ([captura](assets/screenshots/android/teclas-de-pedal.png)). → R08
+
 ## Desempenho
 
-| Medição                                     | Resultado      | Onde    |
-| ------------------------------------------- | -------------- | ------- |
-| Interpretar 500 linhas / transpor           | 1 ms / 18 ms   | Node    |
-| Interpretar 3.000 linhas / transpor         | 10 ms / 35 ms  | Node    |
-| Buscar posições de um acorde (primeira vez) | 12 ms          | Node    |
-| Uma análise YIN                             | 0,7 a 1,0 ms   | Node    |
-| Artefato de APK (duas arquiteturas ARM)     | cerca de 48 MB | CI      |
-| Início, memória, bateria, fluidez           | **Não medido** | Android |
+| Medição                                     | Resultado      | Onde                                                |
+| ------------------------------------------- | -------------- | --------------------------------------------------- |
+| Interpretar 500 linhas / transpor           | 1 ms / 18 ms   | Node                                                |
+| Interpretar 3.000 linhas / transpor         | 10 ms / 35 ms  | Node                                                |
+| Buscar posições de um acorde (primeira vez) | 12 ms          | Node                                                |
+| Uma análise YIN                             | 0,7 a 1,0 ms   | Node                                                |
+| Artefato de APK (duas arquiteturas ARM)     | cerca de 48 MB | CI                                                  |
+| Partida a frio                              | 5,4 a 6,5 s    | Emulador sem aceleração; não representa um aparelho |
+| Memória, bateria, fluidez                   | **Não medido** | Android                                             |
 
 O texto não é o gargalo. A lista recarrega a biblioteca inteira ao ganhar foco e não usa `getItemLayout`, o que deve servir para centenas de músicas. Milhares precisam de medição (**H**).
 

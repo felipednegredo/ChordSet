@@ -11,7 +11,7 @@
 | Unidade       | Jest (atual)                                          | Parser, transposição, layout, áudio, pacote    | Todo PR               |
 | Banco         | Jest com SQLite em Node, atrás da mesma interface     | Migrations de v1 a vN, lixeira, importação     | Todo PR               |
 | Tela          | React Native Testing Library                          | Barra contextual, repertório, estados          | Todo PR               |
-| Ponta a ponta | Maestro em emulador                                   | Cinco fluxos abaixo                            | Todo dia e em release |
+| Ponta a ponta | Maestro em emulador                                   | Seis fluxos abaixo                             | Todo dia e em release |
 | Áudio         | Gravações autorizadas, fora do repositório se grandes | Aceite certo e indevido, por acorde            | Mudança em `learn/`   |
 | Visual        | Capturas em cinco tamanhos e dois temas               | Corte, sobreposição                            | Release               |
 | Manual        | Roteiro em aparelho                                   | Pedal, brilho, TalkBack, calibração, Bluetooth | Release               |
@@ -38,6 +38,7 @@ Maestro e a Testing Library são sugestões. Conferir compatibilidade com o SDK 
 3. Criar repertório → arrastar → mudar um tom → biblioteca intacta.
 4. Palco → avançar por tecla até a próxima música → sair.
 5. Exportar → excluir → desfazer → restaurar.
+6. Trocar o tema com o app aberto → abrir uma cifra → ver os botões do topo.
 
 Rodar também **em modo avião**.
 
@@ -52,4 +53,4 @@ Rodar também **em modo avião**.
 
 ## Aparelhos
 
-Android 7 (API 24, mínimo do app), Android 10 com 3 GB de memória, um atual e um tablet. O app só pode ser dado como verificado em Android depois dessa rodada. **Este estudo não a fez.**
+Android 7 (API 24, mínimo do app), Android 10 com 3 GB de memória, um atual e um tablet. O app só pode ser dado como verificado em Android depois dessa rodada. **Este estudo não a fez**: houve só uma passagem pelas telas principais em emulador Android 11 (achados A14 a A16).
