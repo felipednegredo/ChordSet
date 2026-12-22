@@ -1,10 +1,12 @@
 import {
-  type Accidental,
+  canonicalKey,
+  isRealKey,
   mod12,
+  moveKey,
   preferredAccidental,
   semitonesBetweenKeys,
   shapesKey,
-  transposeKey,
+  type Spelling,
 } from '../chords';
 
 export interface PlaybackInput {
@@ -20,7 +22,8 @@ export interface PlaybackDisplay {
   semitones: number;
   /** Key of the chord shapes shown on screen (differs from soundingKey when a capo is used). */
   shapesKey: string;
-  accidental: Accidental;
+  /** How the chords are written: the signature of `shapesKey`, or as typed when nothing moves. */
+  spelling: Spelling;
 }
 
 /**
@@ -28,15 +31,19 @@ export interface PlaybackDisplay {
  * N semitones down so the result still sounds in `soundingKey`.
  */
 export function computePlaybackDisplay({ originalKey, soundingKey, capo }: PlaybackInput): PlaybackDisplay {
-  const shapes = shapesKey(soundingKey, capo);
   const raw = semitonesBetweenKeys(originalKey, soundingKey) - capo;
   const semitones = mod12(raw) > 6 ? mod12(raw) - 12 : mod12(raw);
-  return { semitones, shapesKey: shapes, accidental: preferredAccidental(shapes) };
+  if (semitones === 0 && isRealKey(originalKey)) {
+    return { semitones, shapesKey: originalKey, spelling: preferredAccidental(originalKey) };
+  }
+  const shapes = shapesKey(soundingKey, capo);
+  return { semitones, shapesKey: shapes, spelling: { key: shapes } };
 }
 
-/** Moves the sounding key one or more semitones, keeping the spelling style of the original key. */
+/** Moves the sounding key, going back to the author's spelling when it reaches the original key. */
 export function stepKey(soundingKey: string, delta: number, originalKey: string): string {
-  return transposeKey(soundingKey, delta, preferredAccidental(originalKey));
+  const next = moveKey(soundingKey, delta);
+  return next === canonicalKey(originalKey) && isRealKey(originalKey) ? originalKey : next;
 }
 
 /** Pixels per second for each auto-scroll level (1..10). */

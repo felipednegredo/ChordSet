@@ -19,6 +19,7 @@ import { radius, spacing, useTheme } from '../../../theme';
 import type { RepertoireEntry } from '../../../types';
 import {
   collectChords,
+  displayKey,
   parseChordSheet,
   simplifySheet,
   splitLabelledSections,
@@ -52,6 +53,8 @@ export function SongViewerScreen() {
   const [controlsVisible, setControlsVisible] = useState(true);
 
   const { song } = viewer;
+  const soundingKey = displayKey(viewer.soundingKey, song?.originalKey);
+  const originalKey = displayKey(song?.originalKey ?? '', song?.originalKey);
   const { simplifyChords } = settings;
   const sheet = useMemo(() => {
     if (!song) return null;
@@ -72,7 +75,7 @@ export function SongViewerScreen() {
     [song, viewer.soundingKey, viewer.capo],
   );
   const transposed = useMemo(
-    () => (sheet && display ? transposeSheet(sheet, display.semitones, display.accidental) : null),
+    () => (sheet && display ? transposeSheet(sheet, display.semitones, display.spelling) : null),
     [sheet, display],
   );
   const visibleSheet = useMemo(() => (transposed ? splitLabelledSections(transposed) : null), [transposed]);
@@ -142,9 +145,9 @@ export function SongViewerScreen() {
 
   const { navigation, entry } = viewer;
   const keyInfo = [
-    `Tom ${viewer.soundingKey}`,
+    `Tom ${soundingKey}`,
     viewer.capo > 0 ? `Capo ${viewer.capo} · formas em ${display.shapesKey}` : null,
-    viewer.soundingKey !== song.originalKey ? `original ${song.originalKey}` : null,
+    soundingKey !== originalKey ? `original ${originalKey}` : null,
   ]
     .filter(Boolean)
     .join('  ·  ');
@@ -267,10 +270,10 @@ export function SongViewerScreen() {
             }}
             panel={panel}
             onPanelChange={setPanel}
-            soundingKey={viewer.soundingKey}
+            soundingKey={soundingKey}
             shapesKey={display.shapesKey}
             canResetKey={viewer.isKeyOverridden}
-            resetKeyLabel={entry ? 'Usar tom da biblioteca' : `Voltar para ${song.originalKey}`}
+            resetKeyLabel={entry ? 'Usar tom da biblioteca' : `Voltar para ${originalKey}`}
             onTranspose={viewer.transpose}
             onResetKey={viewer.resetKey}
             capo={viewer.capo}

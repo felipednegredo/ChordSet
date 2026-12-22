@@ -17,7 +17,7 @@ import { useAsyncResource } from '../../../hooks/useAsyncResource';
 import { logError, toUserMessage } from '../../../services/errors';
 import { spacing } from '../../../theme';
 import type { RepertoireEntry } from '../../../types';
-import { clampCapo, MAX_CAPO } from '../../chords';
+import { clampCapo, displayKey, MAX_CAPO } from '../../chords';
 
 /**
  * Key and capo for one song inside one repertoire. `null` means "use the
@@ -81,8 +81,9 @@ function EntryEditor({ entry }: { entry: RepertoireEntry }) {
       <View style={styles.group}>
         <AppText variant="title">{entry.song.title}</AppText>
         <AppText color="textMuted">
-          Na biblioteca: tom {entry.song.currentKey}
-          {entry.song.capo ? `, capo ${entry.song.capo}` : ''} · original {entry.song.originalKey}
+          Na biblioteca: tom {displayKey(entry.song.currentKey, entry.song.originalKey)}
+          {entry.song.capo ? `, capo ${entry.song.capo}` : ''} · original{' '}
+          {displayKey(entry.song.originalKey, entry.song.originalKey)}
         </AppText>
       </View>
 

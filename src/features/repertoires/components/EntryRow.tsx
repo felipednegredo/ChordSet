@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText, IconButton } from '../../../components';
 import { spacing, useTheme } from '../../../theme';
 import type { RepertoireEntry } from '../../../types';
+import { displayKey } from '../../chords';
 import { KeyBadge } from '../../songs/components/KeyBadge';
 
 export interface EntryRowProps {
@@ -28,7 +29,7 @@ export const EntryRow = memo(function EntryRow({
   onRemove,
 }: EntryRowProps) {
   const { colors } = useTheme();
-  const key = entry.key ?? entry.song.currentKey;
+  const key = displayKey(entry.key ?? entry.song.currentKey, entry.song.originalKey);
   const capo = entry.capo ?? entry.song.capo;
   const overridden = entry.key !== null || entry.capo !== null;
 

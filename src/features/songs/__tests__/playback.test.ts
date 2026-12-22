@@ -6,7 +6,7 @@ describe('computePlaybackDisplay', () => {
     expect(computePlaybackDisplay({ originalKey: 'G', soundingKey: 'G', capo: 0 })).toEqual({
       semitones: 0,
       shapesKey: 'G',
-      accidental: 'sharp',
+      spelling: 'sharp',
     });
   });
 
@@ -20,22 +20,27 @@ describe('computePlaybackDisplay', () => {
     expect(display.semitones).toBe(2);
   });
 
-  it('uses flats for flat shape keys', () => {
-    expect(computePlaybackDisplay({ originalKey: 'C', soundingKey: 'F', capo: 0 }).accidental).toBe('flat');
+  it('follows the signature of the shapes', () => {
+    expect(computePlaybackDisplay({ originalKey: 'C', soundingKey: 'F', capo: 0 }).spelling).toEqual({
+      key: 'F',
+    });
   });
 });
 
 describe('stepKey', () => {
-  it('steps with sharps for sharp original keys', () => {
-    expect(stepKey('C', 1, 'C')).toBe('C#');
-    expect(stepKey('D', 1, 'C')).toBe('D#');
+  it('uses the same keys as the picker', () => {
+    expect(stepKey('C', 1, 'C')).toBe('Db');
+    expect(stepKey('D', 1, 'C')).toBe('Eb');
+    expect(stepKey('D#', 1, 'C')).toBe('E');
     expect(stepKey('E', 1, 'G')).toBe('F');
     expect(stepKey('Am', -1, 'Am')).toBe('G#m');
   });
 
-  it('keeps flats for flat original keys', () => {
+  it('goes back to the spelling of the original key', () => {
+    expect(stepKey('C', 1, 'C#')).toBe('C#');
+    expect(stepKey('D', 1, 'D#')).toBe('Eb');
     expect(stepKey('Bb', 1, 'F')).toBe('B');
-    expect(stepKey('F', 1, 'F')).toBe('Gb');
+    expect(stepKey('F', 1, 'F')).toBe('F#');
   });
 });
 

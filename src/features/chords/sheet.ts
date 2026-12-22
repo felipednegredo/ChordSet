@@ -1,7 +1,6 @@
 import { parseChord } from './chord';
 import { simplifyChord } from './harmony';
-import type { Accidental } from './notes';
-import { transposeChord } from './transpose';
+import { type Spelling, spellChord } from './spelling';
 import type { ChordSegment, ChordSheet, SectionKind, SheetLine, SheetSection } from './types';
 
 /** Returns a new sheet with `map` applied to every chord. The input is not mutated. */
@@ -28,14 +27,17 @@ export function mapSheetChords(sheet: ChordSheet, map: (chord: string) => string
   };
 }
 
-/** Returns a new sheet with every chord transposed. The input is not mutated. */
+/**
+ * Returns a new sheet with every chord transposed. The input is not mutated.
+ * Without transposition the chords stay as the author wrote them, unless a key is given to rewrite them.
+ */
 export function transposeSheet(
   sheet: ChordSheet,
   semitones: number,
-  accidental: Accidental = 'sharp',
+  spelling: Spelling = 'sharp',
 ): ChordSheet {
-  if (semitones % 12 === 0) return sheet;
-  return mapSheetChords(sheet, (chord) => transposeChord(chord, semitones, accidental));
+  if (semitones % 12 === 0 && typeof spelling === 'string') return sheet;
+  return mapSheetChords(sheet, (chord) => spellChord(chord, semitones, spelling));
 }
 
 /** Replaces extended chords with basic triads (see {@link simplifyChord}). */
