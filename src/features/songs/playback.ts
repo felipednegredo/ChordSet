@@ -53,3 +53,24 @@ export function autoScrollPixelsPerSecond(level: number): number {
   const index = Math.min(AUTO_SCROLL_SPEEDS.length, Math.max(1, Math.round(level))) - 1;
   return AUTO_SCROLL_SPEEDS[index];
 }
+
+export interface PageMetrics {
+  offset: number;
+  viewport: number;
+  content: number;
+}
+
+/** Part of a page that stays on screen when it is turned, so no line is lost. */
+const PAGE_OVERLAP = 0.15;
+
+const lastOffset = ({ viewport, content }: PageMetrics) => Math.max(0, content - viewport);
+
+export function nextPageOffset(metrics: PageMetrics, direction: 1 | -1): number {
+  const target = metrics.offset + direction * metrics.viewport * (1 - PAGE_OVERLAP);
+  return Math.min(lastOffset(metrics), Math.max(0, target));
+}
+
+export function pageEdges(metrics: PageMetrics): { atStart: boolean; atEnd: boolean } {
+  const measured = metrics.viewport > 0 && metrics.content > 0;
+  return { atStart: metrics.offset <= 4, atEnd: measured && metrics.offset >= lastOffset(metrics) - 4 };
+}

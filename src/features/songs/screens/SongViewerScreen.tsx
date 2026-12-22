@@ -15,27 +15,23 @@ import {
   MAX_CONTENT_WIDTH,
 } from '../../../components';
 import { toUserMessage } from '../../../services/errors';
-import { radius, spacing, useTheme } from '../../../theme';
+import { radius, spacing, TOUCH_TARGET, useTheme } from '../../../theme';
 import type { RepertoireEntry } from '../../../types';
-import {
-  collectChords,
-  displayKey,
-  parseChordSheet,
-  simplifySheet,
-  splitLabelledSections,
-  transposeSheet,
-} from '../../chords';
+import { collectChords, displayKey } from '../../chords';
 import { LearnPanel } from '../../learn/LearnPanel';
 import { RhythmPanel } from '../../rhythm/components/RhythmPanel';
 import { StrumPatternView } from '../../rhythm/components/StrumPatternView';
 import { parsePattern } from '../../rhythm/pattern';
 import { useSettings } from '../../settings/SettingsProvider';
 import { ChordSheetView } from '../components/ChordSheetView';
-import { ChordStrip } from '../components/ChordStrip';
+import { ChordCard, ChordStrip } from '../components/ChordStrip';
+import { SectionMap } from '../components/SectionMap';
 import { type ToolbarPanel, ViewerToolbar, type ViewOptions } from '../components/ViewerToolbar';
 import { useAutoScroll } from '../hooks/useAutoScroll';
+import { useDisplayedSheet } from '../hooks/useDisplayedSheet';
+import { useSectionTracker } from '../hooks/useSectionTracker';
 import { useSongViewer } from '../hooks/useSongViewer';
-import { computePlaybackDisplay } from '../playback';
+import { songParts } from '../songMap';
 
 /** Below this height (phone lying down) the controls fold into one strip so the lyrics fit. */
 const COMPACT_HEIGHT = 500;
@@ -51,6 +47,8 @@ export function SongViewerScreen() {
 
   const scrollRef = useRef<ScrollView>(null);
   const autoScroll = useAutoScroll(scrollRef, settings.autoScrollSpeed);
+  const { contentRef, current: currentSection, ...tracker } = useSectionTracker(scrollRef);
+  const [selectedChord, setSelectedChord] = useState({ chord: '', variation: 0 });
   const [panel, setPanel] = useState<ToolbarPanel>(null);
   const [learning, setLearning] = useState(false);
   const [showChords, setShowChords] = useState(true);
@@ -60,29 +58,16 @@ export function SongViewerScreen() {
   const soundingKey = displayKey(viewer.soundingKey, song?.originalKey);
   const originalKey = displayKey(song?.originalKey ?? '', song?.originalKey);
   const { simplifyChords } = settings;
-  const sheet = useMemo(() => {
-    if (!song) return null;
-    const parsed = parseChordSheet(song.content);
-    return simplifyChords ? simplifySheet(parsed) : parsed;
-  }, [song, simplifyChords]);
+  const displayed = useDisplayedSheet(song, {
+    soundingKey: viewer.soundingKey,
+    capo: viewer.capo,
+    simplifyChords,
+  });
+  const transposed = displayed?.transposed ?? null;
+  const visibleSheet = displayed?.sheet ?? null;
   const rhythm = song?.rhythm ?? '';
   const strumPattern = useMemo(() => (rhythm ? parsePattern(rhythm) : null), [rhythm]);
-  const display = useMemo(
-    () =>
-      song
-        ? computePlaybackDisplay({
-            originalKey: song.originalKey,
-            soundingKey: viewer.soundingKey,
-            capo: viewer.capo,
-          })
-        : null,
-    [song, viewer.soundingKey, viewer.capo],
-  );
-  const transposed = useMemo(
-    () => (sheet && display ? transposeSheet(sheet, display.semitones, display.spelling) : null),
-    [sheet, display],
-  );
-  const visibleSheet = useMemo(() => (transposed ? splitLabelledSections(transposed) : null), [transposed]);
+  const parts = useMemo(() => (visibleSheet ? songParts(visibleSheet) : []), [visibleSheet]);
   const sheetChords = useMemo(() => (transposed ? collectChords(transposed) : []), [transposed]);
   const viewOptions: ViewOptions = {
     showChords,
@@ -99,6 +84,12 @@ export function SongViewerScreen() {
     [updateSettings],
   );
 
+  const showChord = useCallback((chord: string) => {
+    setSelectedChord({ chord, variation: 0 });
+    setControlsVisible(true);
+    setPanel('chord');
+  }, []);
+
   const goToEntry = useCallback(
     (entry: RepertoireEntry) => {
       autoScroll.stop();
@@ -113,7 +104,7 @@ export function SongViewerScreen() {
         <View style={styles.headerActions}>
           <IconButton
             icon={song.favorite ? 'star' : 'star-outline'}
-            color={song.favorite ? colors.accent : colors.text}
+            color={song.favorite ? colors.chord : colors.text}
             onPress={viewer.toggleFavorite}
             accessibilityLabel={song.favorite ? 'Remover dos favoritos' : 'Favoritar'}
           />
@@ -135,7 +126,7 @@ export function SongViewerScreen() {
   if (viewer.loading) return <LoadingView />;
   if (viewer.error && !song)
     return <ErrorState message={toUserMessage(viewer.error)} onRetry={viewer.reload} />;
-  if (viewer.notFound || !song || !transposed || !visibleSheet || !display) {
+  if (viewer.notFound || !song || !transposed || !visibleSheet || !displayed) {
     return (
       <EmptyState
         icon="document-outline"
@@ -148,9 +139,9 @@ export function SongViewerScreen() {
   }
 
   const { navigation, entry } = viewer;
-  // Original key, tempo and the rest are one tap away, in the panels below.
-  const keyInfo =
-    viewer.capo > 0 ? `Capo ${viewer.capo}, formas em ${display.shapesKey}` : `Tom ${soundingKey}`;
+  // Key, tempo and the rest are in the bar below.
+  const capoInfo = viewer.capo > 0 ? `Capo ${viewer.capo}, formas em ${displayed.shapesKey}` : null;
+  const { scrollHandlers } = autoScroll;
 
   return (
     <SafeAreaView edges={['bottom']} style={[styles.flex, { backgroundColor: colors.background }]}>
@@ -174,30 +165,38 @@ export function SongViewerScreen() {
         ref={scrollRef}
         style={styles.flex}
         contentContainerStyle={styles.scrollContent}
-        {...autoScroll.scrollHandlers}
+        {...scrollHandlers}
+        onScroll={(event) => {
+          scrollHandlers.onScroll(event);
+          tracker.onScroll(event);
+        }}
+        onContentSizeChange={(width, height) => {
+          scrollHandlers.onContentSizeChange(width, height);
+          tracker.measure();
+        }}
+        onScrollBeginDrag={tracker.followScroll}
       >
         <Pressable
+          ref={contentRef}
           onPress={() => setControlsVisible((visible) => !visible)}
           accessible={false}
           style={styles.page}
         >
           <View style={styles.titleBlock}>
             <View style={styles.titleLine}>
-              <AppText variant="heading" accessibilityRole="header" numberOfLines={1} style={styles.title}>
+              <AppText variant="title" accessibilityRole="header" numberOfLines={2} style={styles.title}>
                 {song.title}
               </AppText>
               <AppText color="textMuted" numberOfLines={1} style={styles.artist}>
                 {song.artist}
               </AppText>
-              <AppText variant="bodyStrong" color="accent">
-                {keyInfo}
-              </AppText>
             </View>
+            {capoInfo ? <AppText color="textMuted">{capoInfo}</AppText> : null}
             {strumPattern && !compact ? (
               <View style={styles.rhythm}>
-                <AppText variant="label" color="textMuted">
-                  Levada{song.tempo ? ` · ${song.tempo} BPM` : ''}
-                  {strumPattern.repeats > 1 ? ` · ${strumPattern.repeats}x` : ''}
+                <AppText variant="caption" color="textMuted">
+                  Levada{song.tempo ? `, ${song.tempo} BPM` : ''}
+                  {strumPattern.repeats > 1 ? `, ${strumPattern.repeats} vezes` : ''}
                 </AppText>
                 <StrumPatternView pattern={strumPattern} />
               </View>
@@ -212,21 +211,27 @@ export function SongViewerScreen() {
               </View>
             ) : null}
           </View>
-          <ChordSheetView sheet={visibleSheet} fontSize={settings.sheetFontSize} showChords={showChords} />
+          <ChordSheetView
+            sheet={visibleSheet}
+            fontSize={settings.sheetFontSize}
+            showChords={showChords}
+            onChordPress={showChord}
+            sectionRef={tracker.sectionRef}
+          />
         </Pressable>
       </ScrollView>
 
       {!controlsVisible ? (
-        <View style={[styles.readingBar, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        <View style={[styles.readingBar, { borderColor: colors.line }]}>
           <Button variant="ghost" label="Mostrar controles" onPress={() => setControlsVisible(true)} />
           {autoScroll.isScrolling ? (
             <Pressable
               onPress={autoScroll.toggle}
               accessibilityRole="button"
               accessibilityLabel="Pausar rolagem"
-              style={[styles.pause, { backgroundColor: colors.accent }]}
+              style={[styles.pause, { backgroundColor: colors.tape }]}
             >
-              <Icon name="pause" size={28} color={colors.onAccent} />
+              <Icon name="pause" size={28} color={colors.onTape} />
             </Pressable>
           ) : null}
         </View>
@@ -235,13 +240,7 @@ export function SongViewerScreen() {
       {controlsVisible ? (
         <View style={styles.bottom}>
           {entry ? (
-            <View
-              style={[
-                styles.setlistBar,
-                compact && styles.compactSetlistBar,
-                { borderColor: colors.border, backgroundColor: colors.surface },
-              ]}
-            >
+            <View style={[styles.setlistBar, { borderColor: colors.line }]}>
               <SetlistButton
                 direction="previous"
                 compact={compact}
@@ -263,14 +262,18 @@ export function SongViewerScreen() {
               setPanel(null);
               setLearning(true);
             }}
-            onRead={() => {
+            onStage={() => {
+              autoScroll.stop();
               setPanel(null);
-              setControlsVisible(false);
+              router.push({
+                pathname: '/stage/[id]',
+                params: { id: song.id, ...(entry && { entryId: entry.id }) },
+              });
             }}
             panel={panel}
             onPanelChange={setPanel}
             soundingKey={soundingKey}
-            shapesKey={display.shapesKey}
+            shapesKey={displayed.shapesKey}
             canResetKey={viewer.isKeyOverridden}
             resetKeyLabel={entry ? 'Usar tom da biblioteca' : `Voltar para ${originalKey}`}
             onTranspose={viewer.transpose}
@@ -282,10 +285,48 @@ export function SongViewerScreen() {
             view={viewOptions}
             onViewChange={changeView}
             isScrolling={autoScroll.isScrolling}
-            onToggleScroll={autoScroll.toggle}
+            onToggleScroll={() => {
+              tracker.followScroll();
+              autoScroll.toggle();
+            }}
             scrollSpeed={settings.autoScrollSpeed}
             onScrollSpeedChange={(autoScrollSpeed) => updateSettings({ autoScrollSpeed })}
             hasRhythm={strumPattern !== null}
+            chordPanel={
+              <View style={styles.chordPanel}>
+                <ChordCard
+                  chord={selectedChord.chord}
+                  instrument={settings.chordInstrument}
+                  leftHanded={settings.leftHanded}
+                  variation={selectedChord.variation}
+                  onNext={(total) =>
+                    setSelectedChord(({ chord, variation }) => ({
+                      chord,
+                      variation: (variation + 1) % total,
+                    }))
+                  }
+                />
+                {compact ? null : (
+                  <IconButton
+                    icon="close"
+                    onPress={() => setPanel(null)}
+                    accessibilityLabel="Fechar diagrama"
+                  />
+                )}
+              </View>
+            }
+            sectionMap={
+              parts.length > 1 ? (
+                <SectionMap
+                  parts={parts}
+                  current={currentSection ?? parts[0].section}
+                  onSelect={(section) => {
+                    autoScroll.stop();
+                    tracker.goTo(section);
+                  }}
+                />
+              ) : null
+            }
             rhythmPanel={
               <RhythmPanel rhythm={song.rhythm} tempo={song.tempo} onChange={viewer.changeRhythm} />
             }
@@ -319,10 +360,11 @@ function SetlistButton({
         styles.setlistButton,
         compact && styles.compactSetlistButton,
         isNext && styles.setlistButtonNext,
-        { opacity: !entry ? 0.3 : pressed ? 0.6 : 1 },
+        pressed && { backgroundColor: colors.raised },
+        !entry && styles.disabled,
       ]}
     >
-      {!isNext ? <Icon name="chevron-back" size={26} color={colors.accent} /> : null}
+      {!isNext ? <Icon name="chevron-back" size={26} color={colors.text} /> : null}
       <View style={[styles.flex, isNext && styles.alignEnd]}>
         {compact ? null : (
           <AppText variant="caption" color="textMuted">
@@ -330,10 +372,10 @@ function SetlistButton({
           </AppText>
         )}
         <AppText variant="bodyStrong" numberOfLines={1}>
-          {entry?.song.title ?? '—'}
+          {entry?.song.title ?? (isNext ? 'Fim da lista' : 'Início da lista')}
         </AppText>
       </View>
-      {isNext ? <Icon name="chevron-forward" size={26} color={colors.accent} /> : null}
+      {isNext ? <Icon name="chevron-forward" size={26} color={colors.text} /> : null}
     </Pressable>
   );
 }
@@ -350,21 +392,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingTop: spacing.xs,
   },
-  titleBlock: { marginBottom: spacing.xs },
+  titleBlock: { marginBottom: spacing.md },
   titleLine: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   title: { flexShrink: 1 },
-  artist: { flex: 1, flexShrink: 100 },
+  artist: { flex: 1, flexShrink: 100, textAlign: 'right' },
   diagrams: { marginTop: spacing.md },
   rhythm: { gap: spacing.xs, marginTop: spacing.md, maxWidth: 480 },
   bottom: { width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' },
-  setlistBar: {
-    flexDirection: 'row',
-    marginHorizontal: spacing.md,
-    marginBottom: spacing.sm,
-    borderWidth: 1,
-    borderRadius: radius.lg,
-  },
-  compactSetlistBar: { borderWidth: 0, marginBottom: 0 },
+  setlistBar: { flexDirection: 'row', borderTopWidth: 1 },
+  disabled: { opacity: 0.45 },
+  chordPanel: { flexDirection: 'row', justifyContent: 'center', gap: spacing.sm },
   compactSetlistButton: { minHeight: 40 },
   setlistButton: {
     flex: 1,
@@ -382,11 +419,10 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
   },
   pause: {
-    width: 52,
-    height: 52,
-    borderRadius: 32,
+    width: TOUCH_TARGET,
+    height: TOUCH_TARGET,
+    borderRadius: radius.control,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 6,
   },
 });

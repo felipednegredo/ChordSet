@@ -17,10 +17,7 @@ export interface SegmentedControlProps<T extends string> {
 export function SegmentedControl<T extends string>({ options, value, onChange }: SegmentedControlProps<T>) {
   const { colors } = useTheme();
   return (
-    <View
-      accessibilityRole="tablist"
-      style={[styles.container, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
-    >
+    <View accessibilityRole="tablist" style={[styles.container, { borderColor: colors.control }]}>
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -29,9 +26,9 @@ export function SegmentedControl<T extends string>({ options, value, onChange }:
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             onPress={() => onChange(option.value)}
-            style={[styles.segment, selected && { backgroundColor: colors.surface }]}
+            style={[styles.segment, selected && { backgroundColor: colors.tape }]}
           >
-            <AppText variant="bodyStrong" color={selected ? 'text' : 'textMuted'}>
+            <AppText variant="label" color={selected ? 'onTape' : 'text'} align="center">
               {option.label}
             </AppText>
           </Pressable>
@@ -42,13 +39,13 @@ export function SegmentedControl<T extends string>({ options, value, onChange }:
 }
 
 const styles = StyleSheet.create({
-  container: { flexDirection: 'row', borderRadius: radius.md, borderWidth: 1, padding: 3 },
+  container: { flexDirection: 'row', borderRadius: radius.control, borderWidth: 1, padding: 3 },
   segment: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radius.sm,
+    borderRadius: radius.control - 3,
     paddingHorizontal: spacing.sm,
   },
 });

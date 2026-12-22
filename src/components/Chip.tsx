@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
@@ -9,13 +9,15 @@ export interface ChipProps {
   selected?: boolean;
   onPress: () => void;
   icon?: IconName;
-  size?: 'md' | 'lg';
+  /** `key` is the narrow cell of the key grid. */
+  size?: 'md' | 'key';
   accessibilityLabel?: string;
+  style?: StyleProp<ViewStyle>;
 }
 
-export function Chip({ label, selected, onPress, icon, size = 'md', accessibilityLabel }: ChipProps) {
+export function Chip({ label, selected, onPress, icon, size = 'md', accessibilityLabel, style }: ChipProps) {
   const { colors } = useTheme();
-  const fg = selected ? colors.onAccent : colors.text;
+  const fg = selected ? colors.onTape : colors.text;
   return (
     <Pressable
       onPress={onPress}
@@ -24,16 +26,16 @@ export function Chip({ label, selected, onPress, icon, size = 'md', accessibilit
       accessibilityLabel={accessibilityLabel ?? label}
       style={({ pressed }) => [
         styles.chip,
-        size === 'lg' && styles.large,
+        size === 'key' && styles.key,
         {
-          backgroundColor: selected ? colors.accent : colors.surfaceAlt,
-          borderColor: selected ? colors.accent : colors.border,
-          opacity: pressed ? 0.75 : 1,
+          backgroundColor: selected ? colors.tape : pressed ? colors.raised : 'transparent',
+          borderColor: selected ? colors.tape : colors.control,
         },
+        style,
       ]}
     >
       {icon ? <Icon name={icon} size={16} color={fg} /> : null}
-      <AppText variant={size === 'lg' ? 'heading' : 'bodyStrong'} style={{ color: fg }}>
+      <AppText variant={size === 'key' ? 'heading' : 'label'} style={{ color: fg }}>
         {label}
       </AppText>
     </Pressable>
@@ -44,11 +46,12 @@ const styles = StyleSheet.create({
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: spacing.xs,
-    minHeight: 40,
+    minHeight: 48,
     paddingHorizontal: spacing.lg,
-    borderRadius: radius.pill,
+    borderRadius: radius.control,
     borderWidth: 1,
   },
-  large: { minHeight: 52, minWidth: 64, justifyContent: 'center', borderRadius: radius.md },
+  key: { flex: 1, paddingHorizontal: 0 },
 });

@@ -1,8 +1,8 @@
 import Constants from 'expo-constants';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Chip, MAX_CONTENT_WIDTH, SegmentedControl, Stepper } from '../../components';
-import { spacing, useTheme } from '../../theme';
+import { AppText, Button, MAX_CONTENT_WIDTH, SegmentedControl, Stepper, SwitchRow } from '../../components';
+import { fonts, spacing, useTheme } from '../../theme';
 import { BackupSection } from '../backup/components/BackupSection';
 import { CHORD_INSTRUMENTS, type ChordInstrumentId } from '../chords/diagrams';
 import { DEFAULT_A4, MAX_A4, MIN_A4 } from '../tuner/frequency';
@@ -12,7 +12,14 @@ import { useSettings } from './SettingsProvider';
 export function SettingsScreen() {
   const { colors } = useTheme();
   const { settings, updateSettings } = useSettings();
+  const size = settings.sheetFontSize;
   const version = Constants.expoConfig?.version ?? '—';
+
+  const confirmReset = () =>
+    Alert.alert('Restaurar ajustes padrão?', 'Suas cifras e repertórios não mudam.', [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Restaurar', onPress: () => updateSettings(DEFAULT_SETTINGS) },
+    ]);
 
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
@@ -38,12 +45,12 @@ export function SettingsScreen() {
           decrementLabel="Diminuir fonte"
           incrementLabel="Aumentar fonte"
         />
-        <AppText style={{ fontSize: settings.sheetFontSize }}>
-          <AppText style={{ fontSize: settings.sheetFontSize, color: colors.chord, fontWeight: '700' }}>
-            G{' '}
+        <View>
+          <AppText style={[styles.sampleChord, { fontSize: size, lineHeight: size * 1.2 }]} color="chord">
+            G
           </AppText>
-          Grande é o Senhor
-        </AppText>
+          <AppText style={{ fontSize: size, lineHeight: size * 1.35 }}>Grande é o Senhor</AppText>
+        </View>
       </Section>
 
       <Section title="Diagramas de acordes">
@@ -52,30 +59,28 @@ export function SettingsScreen() {
           value={settings.chordInstrument}
           onChange={(chordInstrument) => updateSettings({ chordInstrument })}
         />
-        <View style={styles.chips}>
-          <Chip
-            label="Mostrar na cifra"
-            icon="grid-outline"
-            selected={settings.showDiagrams}
-            onPress={() => updateSettings({ showDiagrams: !settings.showDiagrams })}
+        <View>
+          <SwitchRow
+            label="Mostrar no início da cifra"
+            value={settings.showDiagrams}
+            onChange={(showDiagrams) => updateSettings({ showDiagrams })}
           />
-          <Chip
-            label="Modo canhoto"
-            icon="hand-left-outline"
-            selected={settings.leftHanded}
-            onPress={() => updateSettings({ leftHanded: !settings.leftHanded })}
+          <SwitchRow
+            label="Desenhar para canhoto"
+            value={settings.leftHanded}
+            onChange={(leftHanded) => updateSettings({ leftHanded })}
           />
-          <Chip
+          <SwitchRow
             label="Simplificar acordes"
-            icon="leaf-outline"
-            selected={settings.simplifyChords}
-            onPress={() => updateSettings({ simplifyChords: !settings.simplifyChords })}
+            value={settings.simplifyChords}
+            onChange={(simplifyChords) => updateSettings({ simplifyChords })}
           />
         </View>
       </Section>
 
-      <Section title="Afinador — referência A4">
+      <Section title="Afinador">
         <Stepper
+          label="Referência A4"
           value={`${settings.a4Reference} Hz`}
           onDecrement={() => updateSettings({ a4Reference: settings.a4Reference - 1 })}
           onIncrement={() => updateSettings({ a4Reference: settings.a4Reference + 1 })}
@@ -91,29 +96,22 @@ export function SettingsScreen() {
             onPress={() => updateSettings({ a4Reference: DEFAULT_A4 })}
           />
         ) : null}
-        <View style={styles.chips}>
-          <Chip
-            label="Vibrar quando afinado"
-            icon="phone-portrait-outline"
-            selected={settings.tunerHaptics}
-            onPress={() => updateSettings({ tunerHaptics: !settings.tunerHaptics })}
-          />
-        </View>
+        <SwitchRow
+          label="Vibrar quando afinado"
+          value={settings.tunerHaptics}
+          onChange={(tunerHaptics) => updateSettings({ tunerHaptics })}
+        />
       </Section>
 
       <Section title="Cópia de segurança">
         <BackupSection />
       </Section>
 
-      <Button
-        label="Restaurar padrões"
-        variant="secondary"
-        onPress={() => updateSettings(DEFAULT_SETTINGS)}
-      />
+      <Button label="Restaurar ajustes padrão" variant="secondary" onPress={confirmReset} />
 
       <AppText variant="caption" color="textMuted" align="center">
-        ChordSet {version} · funciona offline · internet só para importar cifras · seus dados ficam neste
-        aparelho
+        ChordSet {version}. Funciona sem internet, que só é usada para importar cifras. Seus dados ficam neste
+        aparelho.
       </AppText>
     </ScrollView>
   );
@@ -122,7 +120,7 @@ export function SettingsScreen() {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <View style={styles.section}>
-      <AppText variant="label" color="textMuted">
+      <AppText variant="heading" accessibilityRole="header">
         {title}
       </AppText>
       {children}
@@ -140,5 +138,5 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxxl,
   },
   section: { gap: spacing.md, alignItems: 'stretch' },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  sampleChord: { fontFamily: fonts.condensed },
 });

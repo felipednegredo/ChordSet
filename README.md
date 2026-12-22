@@ -4,6 +4,7 @@ Aplicativo para músicos: **cifras**, **repertórios (setlists)** e **afinador**
 
 - **Cifras** — biblioteca local com busca por título/artista, favoritas, transposição (maior/menor, sustenidos, bemóis, sétimas, baixo invertido), capo, tamanho de fonte, mostrar/esconder acordes, rolagem automática com velocidade ajustável e leitura com controles ocultos (toque na cifra).
 - **Formato** — parser próprio inspirado no [ChordPro](https://www.chordpro.org/) (`[G]Grande é o Senhor`, `{title: …}`, `{soc}`/`{eoc}` …). Também aceita cifras coladas no formato "acordes em cima da letra" e converte para ChordPro sem perder compassos, repetições ou comentários.
+- **Modo palco** — fundo preto, letra sem distrações, botões altos para avançar a página e passar à próxima música do repertório, rolagem e trava contra toque acidental.
 - **Importação** — por link, por foto (Android), colando o texto ou pelo menu **Compartilhar** do Android. O app se identifica e não insiste quando o site recusa: oferece abrir no navegador e trazer o texto.
 - **Cópia de segurança** — em Ajustes, salva e restaura um arquivo `.chordset` com cifras, repertórios e ajustes. O que é excluído fica 30 dias na lixeira.
 - **Repertórios** — músicas em ordem, com tom e capo específicos por repertório (sem alterar a biblioteca), reordenação e navegação anterior/próxima dentro da cifra.

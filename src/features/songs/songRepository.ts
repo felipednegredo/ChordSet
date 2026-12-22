@@ -11,7 +11,7 @@ import { clampTempo, normalizePatternText } from '../rhythm/pattern';
 import { validateSongInput } from './songValidation';
 
 const SUMMARY_COLUMNS =
-  'id, title, artist, original_key, current_key, capo, favorite, created_at, updated_at';
+  'id, title, artist, original_key, current_key, capo, content, favorite, created_at, updated_at';
 
 function matches(song: SongSummary, text: string, field: SongQuery['field']): boolean {
   const title = normalizeForSearch(song.title);

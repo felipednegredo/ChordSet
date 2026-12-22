@@ -56,7 +56,7 @@ export const StrumPatternView = memo(function StrumPatternView({
         const active = index === activeIndex;
         const feedback = resultColor(results?.[index]?.result);
         const color =
-          feedback ?? (active ? colors.onAccent : stroke === 'rest' ? colors.textSubtle : colors.text);
+          feedback ?? (active ? colors.onTape : stroke === 'rest' ? colors.textMuted : colors.text);
         const onBeat = labels[index] !== 'e' && labels[index] !== '·';
         return (
           <View key={index} style={styles.cell}>
@@ -65,7 +65,7 @@ export const StrumPatternView = memo(function StrumPatternView({
                 styles.stroke,
                 size === 'lg' && styles.strokeLarge,
                 {
-                  backgroundColor: active ? colors.accent : colors.surfaceAlt,
+                  backgroundColor: active ? colors.chord : colors.raised,
                   borderColor: feedback ?? 'transparent',
                 },
               ]}
@@ -77,7 +77,7 @@ export const StrumPatternView = memo(function StrumPatternView({
             </View>
             <AppText
               variant="caption"
-              style={{ color: active ? colors.accent : onBeat ? colors.text : colors.textMuted }}
+              style={{ color: active ? colors.chord : onBeat ? colors.text : colors.textMuted }}
             >
               {labels[index]}
             </AppText>
@@ -94,7 +94,7 @@ const styles = StyleSheet.create({
   stroke: {
     alignSelf: 'stretch',
     height: 44,
-    borderRadius: radius.sm,
+    borderRadius: radius.control - 4,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',

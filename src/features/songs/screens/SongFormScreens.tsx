@@ -10,8 +10,8 @@ import { logError, toUserMessage } from '../../../services/errors';
 import type { SongInput } from '../../../types';
 import { SongForm } from '../components/SongForm';
 import { SourceLink } from '../components/SourceLink';
-import { WebImportCard } from '../components/WebImportCard';
 import { getSharedText } from '../sharedText';
+import { soundingKeyOf } from '../sheetHints';
 import { type ImportedSong, isSharedLink, readSharedText } from '../webImport';
 
 const EMPTY_SONG: SongInput = {
@@ -32,7 +32,7 @@ function fromImport(song: ImportedSong): SongInput {
     title: song.title,
     artist: song.artist,
     originalKey: key,
-    currentKey: key,
+    currentKey: soundingKeyOf(key, song.capo),
     capo: song.capo,
     content: song.content,
     sourceUrl: song.sourceUrl,
@@ -57,8 +57,6 @@ export function NewSongScreen() {
   const [shared] = useState(() => readShared(sharedId));
   const router = useRouter();
   const { songs } = useRepositories();
-  // SongForm owns its state: a new key remounts it with the imported values.
-  const [draft, setDraft] = useState({ value: shared.value, version: 0 });
 
   const create = async (input: SongInput) => {
     try {
@@ -70,34 +68,19 @@ export function NewSongScreen() {
     }
   };
 
-  const applyImport = (song: ImportedSong) => {
-    setDraft((current) => ({ value: fromImport(song), version: current.version + 1 }));
-    Alert.alert(
-      'Cifra importada',
-      [
-        song.title || 'Sem título',
-        song.key
-          ? `Tom ${song.key}${song.capo ? ` · capo ${song.capo}` : ''}`
-          : 'Confira o tom antes de salvar.',
-      ].join('\n'),
-    );
-  };
-
   return (
     <SongForm
-      key={draft.version}
-      allowPhotoImport
-      initialValue={draft.value}
+      isNew
+      link={shared.link}
+      initialValue={shared.value}
       submitLabel="Salvar cifra"
       onSubmit={create}
       header={
         shared.value.content ? (
           <AppText color="textMuted" accessibilityRole="header">
-            Texto recebido. Dê um título, confira o tom e a cifra abaixo e salve.
+            Texto recebido. Confira a cifra, o título e o tom e salve.
           </AppText>
-        ) : (
-          <WebImportCard initialUrl={shared.link} onImported={applyImport} />
-        )
+        ) : undefined
       }
     />
   );

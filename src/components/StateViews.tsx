@@ -9,7 +9,7 @@ export function LoadingView() {
   const { colors } = useTheme();
   return (
     <View style={styles.center}>
-      <ActivityIndicator size="large" color={colors.accent} />
+      <ActivityIndicator size="large" color={colors.textMuted} />
     </View>
   );
 }
@@ -26,10 +26,8 @@ export function EmptyState({ icon, title, message, actionLabel, onAction }: Empt
   const { colors } = useTheme();
   return (
     <View style={styles.center}>
-      <View style={[styles.iconCircle, { backgroundColor: colors.accentMuted }]}>
-        <Icon name={icon} size={36} color={colors.accent} />
-      </View>
-      <AppText variant="heading" align="center">
+      <Icon name={icon} size={36} color={colors.textMuted} />
+      <AppText variant="title" align="center">
         {title}
       </AppText>
       {message ? (
@@ -58,7 +56,6 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxl, gap: spacing.md },
-  iconCircle: { width: 80, height: 80, borderRadius: 40, alignItems: 'center', justifyContent: 'center' },
   message: { maxWidth: 360 },
   action: { marginTop: spacing.md },
 });

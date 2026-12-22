@@ -1,81 +1,109 @@
 import { memo, useMemo } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
-import { fonts, radius, spacing, useTheme } from '../../../theme';
+import { fonts, spacing, useTheme } from '../../../theme';
 import {
   type ChordSheet,
   chordText,
   isAnnotation,
   lyricsOnly,
-  type PositionedChord,
-  type PositionedMark,
+  type SectionKind,
   type SheetLine,
   type SheetSection,
   sortByColumn,
   toDisplayWords,
 } from '../../chords';
+import { chordSpacing, chordWidth } from '../chordLayout';
+import { tapeColors } from './tapeColors';
 
 export interface ChordSheetViewProps {
   sheet: ChordSheet;
   fontSize: number;
   showChords: boolean;
+  /** A chord was tapped. */
+  onChordPress: (chord: string) => void;
+  /** Receives the view of each section, by its position in `sheet.sections`. */
+  sectionRef: (section: number, view: View | null) => void;
 }
 
 /** Below this, two columns leave room for only a few words each. */
 const MIN_COLUMNS_WIDTH = 600;
 
-const NBSP = ' ';
+/** Space on the right of a line that a chord may use: the margin of the page and between columns. */
+const MARGIN = 20;
+
+const NBSP = '\u00a0';
 
 /** Keeps trailing spaces visible inside flex rows. */
 function preserveSpaces(text: string): string {
   return text.replace(/ /g, NBSP);
 }
 
-/** Rebuilds a chord-only line keeping the original columns (at least one space apart). */
-function layoutChordLine(chords: PositionedChord[], marks?: PositionedMark[]): string {
-  let out = '';
-  sortByColumn(chords, marks).forEach(({ text, column }) => {
-    const padding = Math.max(out.length === 0 ? 0 : 1, column - out.length);
-    out += ' '.repeat(padding) + text;
-  });
-  return out;
-}
-
 interface LineProps {
   line: SheetLine;
   fontSize: number;
   showChords: boolean;
+  onChordPress: (chord: string) => void;
 }
 
-const SheetLineView = memo(function SheetLineView({ line, fontSize, showChords }: LineProps) {
+/** Name of a part on its piece of tape, in the same colours as the song map. */
+function SectionTag({ kind, label, fontSize }: { kind: SectionKind; label: string; fontSize: number }) {
   const { colors } = useTheme();
-  const chordSize = Math.round(fontSize * 0.88);
-  const lyricStyle = { fontSize, lineHeight: Math.round(fontSize * 1.35), color: colors.text };
-  const chordStyle = {
-    fontSize: chordSize,
-    lineHeight: Math.round(chordSize * 1.3),
-    color: colors.chord,
-    fontWeight: '700' as const,
+  const { background, border, text } = tapeColors(kind, colors);
+  const size = Math.max(15, Math.round(fontSize * 0.85));
+  return (
+    <View style={[styles.tag, { backgroundColor: background, borderColor: border }]}>
+      <Text
+        accessibilityRole="header"
+        style={{ fontFamily: fonts.condensedSemi, fontSize: size, lineHeight: size * 1.3, color: text }}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+const SheetLineView = memo(function SheetLineView({ line, fontSize, showChords, onChordPress }: LineProps) {
+  const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
+  const lyricStyle = {
+    fontFamily: fonts.text,
+    fontSize,
+    lineHeight: Math.round(fontSize * 1.35),
+    color: colors.text,
   };
+  const chordHeight = Math.round(fontSize * 1.2);
+  const chordStyle = {
+    fontFamily: fonts.condensed,
+    fontSize,
+    lineHeight: chordHeight,
+    color: colors.chord,
+  };
+  /** Text grows with the system font size; widths given in dp have to follow. */
+  const em = fontSize * fontScale;
 
   switch (line.kind) {
     case 'empty':
       return <View style={{ height: Math.round(fontSize * 0.9) }} />;
 
     case 'label':
-      return (
-        <Text style={[styles.label, { color: colors.accent, fontSize: Math.max(12, fontSize * 0.7) }]}>
-          {line.text.toUpperCase()}
-        </Text>
-      );
+      return <SectionTag kind="tab" label={line.text} fontSize={fontSize} />;
 
     case 'comment':
       return (
-        <View style={[styles.comment, { backgroundColor: colors.surfaceAlt }]}>
-          <Text style={{ color: colors.textMuted, fontSize: fontSize * 0.8, fontStyle: 'italic' }}>
-            {line.text}
-          </Text>
-        </View>
+        <Text
+          style={[
+            styles.comment,
+            {
+              fontFamily: fonts.text,
+              color: colors.textMuted,
+              fontSize: fontSize * 0.85,
+              lineHeight: fontSize * 1.2,
+            },
+          ]}
+        >
+          {line.text}
+        </Text>
       );
 
     case 'tab':
@@ -85,16 +113,36 @@ const SheetLineView = memo(function SheetLineView({ line, fontSize, showChords }
         </Text>
       );
 
-    case 'chords':
+    case 'chords': {
       if (!showChords) return null;
+      const items = sortByColumn(line.chords, line.marks);
       return (
-        <Text
-          style={[chordStyle, { fontFamily: fonts.mono }]}
+        <View
+          style={styles.chordLine}
+          accessible
           accessibilityLabel={`Acordes ${line.chords.map((c) => c.chord).join(', ')}`}
         >
-          {layoutChordLine(line.chords, line.marks)}
-        </Text>
+          {items.map(({ text, column, isChord }, index) => {
+            const next = items[index + 1];
+            // Chords far apart in the text stay far apart, without its exact columns.
+            const spaces = next ? Math.max(1, next.column - column - text.length) : 0;
+            return (
+              <Text
+                key={index}
+                onPress={isChord ? () => onChordPress(text) : undefined}
+                style={[
+                  chordStyle,
+                  !isChord && { color: colors.textMuted },
+                  { marginRight: spaces * 0.45 * em },
+                ]}
+              >
+                {text}
+              </Text>
+            );
+          })}
+        </View>
       );
+    }
 
     case 'lyrics': {
       const hasChord = line.segments.some((s) => s.chord !== null);
@@ -102,6 +150,7 @@ const SheetLineView = memo(function SheetLineView({ line, fontSize, showChords }
         return <Text style={lyricStyle}>{lyricsOnly(line.segments) || NBSP}</Text>;
       }
       const words = toDisplayWords(line.segments);
+      const extra = chordSpacing(words, MARGIN / em);
       return (
         // One stop per line for screen readers: words are split at the chords only visually.
         <View
@@ -113,12 +162,27 @@ const SheetLineView = memo(function SheetLineView({ line, fontSize, showChords }
         >
           {words.map((word, wordIndex) => (
             <View key={wordIndex} style={styles.word}>
-              {word.map((token, tokenIndex) => (
-                <View key={tokenIndex}>
-                  {token.chord === null ? null : (
-                    <Text style={[chordStyle, styles.chordGap]}>{chordText(token.chord)}</Text>
+              {word.map(({ chord, text }, tokenIndex) => (
+                <View key={tokenIndex} style={{ paddingRight: extra[wordIndex][tokenIndex] * em }}>
+                  {chord === null ? null : (
+                    <View style={{ height: chordHeight * fontScale }}>
+                      <Pressable
+                        onPress={() => onChordPress(chord)}
+                        disabled={isAnnotation(chord)}
+                        hitSlop={{ top: 6, bottom: 10, left: 6, right: 6 }}
+                        style={[styles.chord, { width: Math.ceil(chordWidth(chordText(chord)) * em) + 4 }]}
+                      >
+                        <Text
+                          numberOfLines={1}
+                          ellipsizeMode="clip"
+                          style={[chordStyle, isAnnotation(chord) && { color: colors.textMuted }]}
+                        >
+                          {chordText(chord)}
+                        </Text>
+                      </Pressable>
+                    </View>
                   )}
-                  <Text style={lyricStyle}>{preserveSpaces(token.text) || NBSP}</Text>
+                  <Text style={lyricStyle}>{preserveSpaces(text) || NBSP}</Text>
                 </View>
               ))}
             </View>
@@ -129,43 +193,47 @@ const SheetLineView = memo(function SheetLineView({ line, fontSize, showChords }
   }
 });
 
-function SectionView({ section, fontSize, showChords }: { section: SheetSection } & Omit<LineProps, 'line'>) {
-  const { colors } = useTheme();
-  const highlighted = section.kind === 'chorus';
+interface SectionProps extends Omit<LineProps, 'line'> {
+  section: SheetSection;
+  index: number;
+  sectionRef: ChordSheetViewProps['sectionRef'];
+}
+
+/** The space between parts is the same however many blank lines the text has there. */
+function withoutTrailingBlanks(lines: SheetLine[]): SheetLine[] {
+  let end = lines.length;
+  while (end > 0 && lines[end - 1].kind === 'empty') end -= 1;
+  return lines.slice(0, end);
+}
+
+function SectionView({ section, index, sectionRef, ...line }: SectionProps) {
   return (
     <View
-      style={[
-        styles.section,
-        highlighted && { borderLeftColor: colors.accent, borderLeftWidth: 3, paddingLeft: spacing.md },
-      ]}
+      ref={(view) => sectionRef(index, view)}
+      collapsable={false}
+      style={{ marginBottom: Math.round(line.fontSize * 0.8) }}
     >
       {section.label ? (
-        <Text style={[styles.label, { color: colors.accent, fontSize: Math.max(12, fontSize * 0.7) }]}>
-          {section.label.toUpperCase()}
-        </Text>
+        <SectionTag kind={section.kind} label={section.label} fontSize={line.fontSize} />
       ) : null}
-      {section.lines.map((line, index) => (
-        <SheetLineView key={index} line={line} fontSize={fontSize} showChords={showChords} />
+      {withoutTrailingBlanks(section.lines).map((content, i) => (
+        <SheetLineView key={i} line={content} {...line} />
       ))}
     </View>
   );
 }
 
 /** Renders a parsed chord sheet. Lyrics and chords are the main element of the screen. */
-export const ChordSheetView = memo(function ChordSheetView({
-  sheet,
-  fontSize,
-  showChords,
-}: ChordSheetViewProps) {
+export const ChordSheetView = memo(function ChordSheetView({ sheet, ...rest }: ChordSheetViewProps) {
   const { width } = useWindowDimensions();
   const pages = useMemo(() => {
-    const result: SheetSection[][][] = [[[]]];
-    for (const section of sheet.sections) {
+    const result: { section: SheetSection; index: number }[][][] = [[[]]];
+    sheet.sections.forEach((section, index) => {
       if (section.breakBefore === 'new_page') result.push([[]]);
       const page = result[result.length - 1];
       if (section.breakBefore === 'column_break') page.push([]);
-      page[page.length - 1].push(section);
-    }
+      page[page.length - 1].push({ section, index });
+    });
     return result;
   }, [sheet]);
   return (
@@ -174,8 +242,8 @@ export const ChordSheetView = memo(function ChordSheetView({
         <View key={i} style={[styles.page, width >= MIN_COLUMNS_WIDTH && styles.sideBySide]}>
           {page.map((column, j) => (
             <View key={j} style={[styles.column, width >= MIN_COLUMNS_WIDTH && styles.shared]}>
-              {column.map((section, k) => (
-                <SectionView key={k} section={section} fontSize={fontSize} showChords={showChords} />
+              {column.map(({ section, index }) => (
+                <SectionView key={index} section={section} index={index} {...rest} />
               ))}
             </View>
           ))}
@@ -188,19 +256,19 @@ export const ChordSheetView = memo(function ChordSheetView({
 const styles = StyleSheet.create({
   sheet: { gap: spacing.xs },
   page: { gap: spacing.xs },
-  sideBySide: { flexDirection: 'row', gap: spacing.md },
+  sideBySide: { flexDirection: 'row', gap: spacing.xl },
   column: { gap: spacing.xs },
   shared: { flex: 1, minWidth: 0 },
-  section: { marginBottom: spacing.sm, borderRadius: radius.sm },
-  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: spacing.xxs },
+  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: spacing.xs },
   word: { flexDirection: 'row', alignItems: 'flex-end' },
-  chordGap: { paddingRight: 6 },
-  label: { fontWeight: '800', letterSpacing: 1.2, marginTop: spacing.sm, marginBottom: spacing.xs },
-  comment: {
+  chord: { position: 'absolute', left: 0, top: 0 },
+  chordLine: { flexDirection: 'row', flexWrap: 'wrap', marginBottom: spacing.xs },
+  tag: {
     alignSelf: 'flex-start',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderRadius: radius.pill,
-    marginVertical: spacing.xs,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    marginBottom: 6,
   },
+  comment: { marginVertical: spacing.xs },
 });

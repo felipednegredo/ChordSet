@@ -1,4 +1,10 @@
-import { autoScrollPixelsPerSecond, computePlaybackDisplay, stepKey } from '../playback';
+import {
+  autoScrollPixelsPerSecond,
+  computePlaybackDisplay,
+  nextPageOffset,
+  pageEdges,
+  stepKey,
+} from '../playback';
 import { getSongFormErrors, validateSongInput } from '../songValidation';
 
 describe('computePlaybackDisplay', () => {
@@ -41,6 +47,23 @@ describe('stepKey', () => {
     expect(stepKey('D', 1, 'D#')).toBe('Eb');
     expect(stepKey('Bb', 1, 'F')).toBe('B');
     expect(stepKey('F', 1, 'F')).toBe('F#');
+  });
+});
+
+describe('pages of the stage mode', () => {
+  const page = { offset: 0, viewport: 1000, content: 2500 };
+
+  it('keeps some lines between pages and stops at the edges', () => {
+    expect(nextPageOffset(page, 1)).toBe(850);
+    expect(nextPageOffset({ ...page, offset: 850 }, 1)).toBe(1500);
+    expect(nextPageOffset({ ...page, offset: 850 }, -1)).toBe(0);
+  });
+
+  it('knows where the song starts and ends', () => {
+    expect(pageEdges(page)).toEqual({ atStart: true, atEnd: false });
+    expect(pageEdges({ ...page, offset: 1500 })).toEqual({ atStart: false, atEnd: true });
+    expect(pageEdges({ offset: 0, viewport: 1000, content: 300 })).toEqual({ atStart: true, atEnd: true });
+    expect(pageEdges({ offset: 0, viewport: 0, content: 0 }).atEnd).toBe(false);
   });
 });
 

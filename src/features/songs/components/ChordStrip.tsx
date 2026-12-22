@@ -43,7 +43,7 @@ interface ChordCardProps {
   onNext: (total: number) => void;
 }
 
-function ChordCard({ chord, instrument, leftHanded, variation, onNext }: ChordCardProps) {
+export function ChordCard({ chord, instrument, leftHanded, variation, onNext }: ChordCardProps) {
   const { colors } = useTheme();
   const fingerings = getFingerings(chord, instrument);
   const fingering = fingerings[Math.min(variation, fingerings.length - 1)];
@@ -62,10 +62,10 @@ function ChordCard({ chord, instrument, leftHanded, variation, onNext }: ChordCa
       accessibilityHint={many ? 'Toque para ver outra forma' : undefined}
       style={({ pressed }) => [
         styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.border, opacity: pressed ? 0.7 : 1 },
+        { backgroundColor: colors.surface, borderColor: colors.line, opacity: pressed ? 0.7 : 1 },
       ]}
     >
-      <AppText variant="heading" style={{ color: colors.chord }} numberOfLines={1}>
+      <AppText variant="heading" color="chord" numberOfLines={1}>
         {chord}
       </AppText>
       {fingering ? (
@@ -78,8 +78,8 @@ function ChordCard({ chord, instrument, leftHanded, variation, onNext }: ChordCa
         </View>
       )}
       {many ? (
-        <AppText variant="caption" color="textSubtle">
-          {variation + 1}/{fingerings.length}
+        <AppText variant="caption" color="textMuted">
+          Forma {variation + 1} de {fingerings.length}
         </AppText>
       ) : null}
     </Pressable>
@@ -93,7 +93,7 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.sm,
-    borderRadius: radius.md,
+    borderRadius: radius.control,
     borderWidth: 1,
     minWidth: 104,
   },

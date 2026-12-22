@@ -30,14 +30,14 @@ export function Stepper({
     <View style={styles.row}>
       <IconButton
         icon="remove"
-        variant="filled"
+        variant="outlined"
         onPress={onDecrement}
         disabled={decrementDisabled}
         accessibilityLabel={decrementLabel}
       />
       <View style={styles.value}>
         {label ? (
-          <AppText variant="label" color="textMuted" align="center">
+          <AppText variant="caption" color="textMuted" align="center">
             {label}
           </AppText>
         ) : null}
@@ -47,7 +47,7 @@ export function Stepper({
       </View>
       <IconButton
         icon="add"
-        variant="filled"
+        variant="outlined"
         onPress={onIncrement}
         disabled={incrementDisabled}
         accessibilityLabel={incrementLabel}
@@ -58,5 +58,5 @@ export function Stepper({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  value: { minWidth: 84, alignItems: 'center' },
+  value: { minWidth: 72, alignItems: 'center' },
 });

@@ -1,7 +1,8 @@
 export * from './AppText';
 export * from './Button';
 export * from './Chip';
-export * from './Fab';
+export * from './Disclosure';
+export * from './FormFooter';
 export * from './Icon';
 export * from './IconButton';
 export * from './KeyPicker';
@@ -11,4 +12,5 @@ export * from './SearchField';
 export * from './SegmentedControl';
 export * from './StateViews';
 export * from './Stepper';
+export * from './SwitchRow';
 export * from './TextField';

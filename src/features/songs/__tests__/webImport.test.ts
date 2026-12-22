@@ -2,7 +2,7 @@ import { parseChordSheet } from '../../chords';
 import {
   cleanSheetText,
   decodeEntities,
-  guessKey,
+  decodePage,
   hostOf,
   ImportError,
   importSongFromUrl,
@@ -12,6 +12,8 @@ import {
   parseSongPage,
   readSharedText,
 } from '../webImport';
+import { computePlaybackDisplay } from '../playback';
+import { guessKey, readCapo, soundingKeyOf, writtenKey } from '../sheetHints';
 
 const CIFRA_CLUB_PAGE = `<!DOCTYPE html>
 <html lang="pt-BR"><head>
@@ -72,7 +74,7 @@ describe('normalizeImportUrl', () => {
 
 describe('decodeEntities', () => {
   it('decodes named and numeric entities', () => {
-    expect(decodeEntities('Refr&atilde;o &amp; &#233; &#xE7; &lt;b&gt;')).toBe('Refr&atilde;o & é ç <b>');
+    expect(decodeEntities('Refr&atilde;o &amp; &#233; &#xE7; &lt;b&gt;')).toBe('Refrão & é ç <b>');
   });
 });
 
@@ -144,8 +146,7 @@ describe('cleanSheetText / guessKey', () => {
 });
 
 describe('importSongFromUrl', () => {
-  const answer = (body: string, status = 200) =>
-    jest.fn().mockResolvedValue({ status, text: async () => body } as Response);
+  const answer = (body: string, status = 200) => jest.fn().mockResolvedValue(new Response(body, { status }));
   const CHALLENGE_PAGE =
     '<html><head><title>Just a moment...</title></head><body><script src="/cdn-cgi/challenge-platform/x.js"></script></body></html>';
 
@@ -186,6 +187,72 @@ describe('importSongFromUrl', () => {
 
   it('does not take a real page for an access check', () => {
     expect(isChallengePage(CIFRA_CLUB_PAGE)).toBe(false);
+  });
+});
+
+describe('pages as they really are', () => {
+  it('reads old sites that are not in UTF-8', () => {
+    const page = '<meta charset="iso-8859-1"><title>Canção - João</title><pre>G  D\nCoração</pre>';
+    const bytes = Uint8Array.from(page, (c) => c.charCodeAt(0));
+    expect(decodePage(bytes, '')).toBe(page);
+    expect(decodePage(bytes, 'text/html; charset=ISO-8859-1')).toBe(page);
+    expect(decodePage(new TextEncoder().encode('Canção'), 'text/html')).toBe('Canção');
+    expect(decodePage(Uint8Array.of(0x93, 0x41, 0x94), 'text/html; charset=windows-1252')).toBe('“A”');
+  });
+
+  it('keeps apostrophes of the title', () => {
+    const html = `<meta property="og:title" content="Don't Stop - Banda"><pre>G  D\nla la</pre>`;
+    expect(parseSongPage(html, 'https://a.com')).toMatchObject({ title: "Don't Stop", artist: 'Banda' });
+  });
+
+  it('prefers the <pre> with chords to a longer one', () => {
+    const html = `<pre>${'texto qualquer '.repeat(20)}</pre><pre>G  D\nla la</pre>`;
+    expect(parseSongPage(html, 'https://a.com').content).toBe('G  D\nla la');
+  });
+
+  it('reads a cifra written in paragraphs, without the text around it', () => {
+    const html = `<html><head><title>Canção - Banda</title></head><body><nav>Menu<br>Entrar</nav>
+      <h1>Canção</h1><p>Leia a história da música.</p>
+      <p>[Refrão]<br>
+G&nbsp;&nbsp;&nbsp;&nbsp;D<br>
+Canto alto<br>
+Em&nbsp;&nbsp;&nbsp;C<br>
+Outra vez</p><p>G<br>Mais um<br>D<br>verso aqui</p><p>Comentários</p><p>Muito bom!</p></body></html>`;
+    expect(parseSongPage(html, 'https://a.com').content).toBe(
+      '[Refrão]\nG    D\nCanto alto\nEm   C\nOutra vez\n\nG\nMais um\nD\nverso aqui',
+    );
+  });
+
+  it('still refuses a page that only mentions some chords', () => {
+    const html = '<p>Aprenda os acordes</p><p>G</p><p>D</p><p>Comentários</p>';
+    expect(() => parseSongPage(html, 'https://a.com')).toThrow(ImportError);
+  });
+});
+
+describe('key and capo', () => {
+  it.each([
+    ['Tom: D (forma dos acordes no tom de C) Capotraste na 2ª casa', 'C', 2],
+    ['tom: D Capotraste na 2ª casa', 'C', 2],
+    ['tom: C Capotraste na 2ª casa', 'C', 2],
+    ['tom: C. Roda de Capoeira 2024', 'C', 0],
+  ])('%s', (header, key, capo) => {
+    const song = parseSongPage(`<p>${header}</p><pre>C  Am\nla la\nF  G\nla la\nC</pre>`, 'https://a.com');
+    expect(song).toMatchObject({ key, capo });
+    // The chords appear exactly as the page shows them.
+    const sounding = soundingKeyOf(song.key!, song.capo);
+    expect(computePlaybackDisplay({ originalKey: key, soundingKey: sounding, capo }).semitones).toBe(0);
+  });
+
+  it('guesses the key by all the chords, not by the first', () => {
+    expect(guessKey('D7  G  C\nla\nEm  C  D\nla\nG')).toBe('G');
+    expect(guessKey('[Intro] F  C  G  C\nAm  F  G  C')).toBe('C');
+    expect(guessKey('[Bb]la [Eb]la [F]la [Bb]la')).toBe('Bb');
+    expect(guessKey('Am  G  F  E7\nla\nAm')).toBe('Am');
+  });
+
+  it('ignores a capo that cannot exist', () => {
+    expect(readCapo('Capo 25')).toBeNull();
+    expect(writtenKey(null, 'letra', 0)).toBeNull();
   });
 });
 

@@ -94,7 +94,7 @@ export function AddToRepertoireScreen() {
               loading={busy}
             />
             {(data?.list ?? []).length > 0 ? (
-              <AppText variant="label" color="textMuted" style={styles.sectionTitle}>
+              <AppText variant="heading" style={styles.sectionTitle}>
                 Ou escolha um existente
               </AppText>
             ) : null}
@@ -107,23 +107,27 @@ export function AddToRepertoireScreen() {
               onPress={() => addTo(item)}
               disabled={busy}
               accessibilityRole="button"
+              accessibilityLabel={`${item.name}${contains ? ', já contém esta música' : ''}`}
               style={({ pressed }) => [
                 styles.row,
-                { borderBottomColor: colors.border, opacity: pressed ? 0.6 : 1 },
+                { borderBottomColor: colors.line, backgroundColor: pressed ? colors.raised : 'transparent' },
               ]}
             >
               <View style={styles.flex}>
-                <AppText variant="heading">{item.name}</AppText>
-                <AppText color="textMuted">
-                  {[item.date ? formatShortDate(item.date) : null, `${item.songCount} músicas`]
+                <AppText variant="bodyStrong">{item.name}</AppText>
+                <AppText variant="caption" color="textMuted">
+                  {[
+                    item.date ? formatShortDate(item.date) : null,
+                    `${item.songCount} ${item.songCount === 1 ? 'música' : 'músicas'}`,
+                  ]
                     .filter(Boolean)
-                    .join('  ·  ')}
+                    .join(', ')}
                 </AppText>
               </View>
               <Icon
                 name={contains ? 'checkmark-circle' : 'add-circle-outline'}
                 size={28}
-                color={contains ? colors.success : colors.accent}
+                color={contains ? colors.success : colors.text}
               />
             </Pressable>
           );
@@ -145,6 +149,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
     minHeight: 68,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: 1,
   },
 });

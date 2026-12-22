@@ -1,58 +1,75 @@
 export interface ColorPalette {
   background: string;
   surface: string;
-  surfaceAlt: string;
-  border: string;
+  /** Pressed rows, tracks and anything one step above `surface`. */
+  raised: string;
+  /** Dividers. Decorative only: too faint to mark a control. */
+  line: string;
+  /** Outline of controls, at least 3:1 on the background. */
+  control: string;
   text: string;
   textMuted: string;
-  textSubtle: string;
-  accent: string;
-  accentMuted: string;
-  onAccent: string;
+  /** Chords, keys, the running beat and the favorite star. Never actions. */
   chord: string;
+  /** Main action, selection and chorus. */
+  tape: string;
+  /** Text and icons on `tape`, `bridge` and `chord`. */
+  onTape: string;
+  /** Verses in the song map. */
+  tapeSoft: string;
+  bridge: string;
   danger: string;
   success: string;
   flat: string;
   sharp: string;
-  overlay: string;
 }
 
-/** Stage-friendly dark theme: warm amber chords on a near-black background. */
+/** Stage-friendly dark theme: only the music is amber. */
 export const darkColors: ColorPalette = {
   background: '#0F1115',
   surface: '#171A21',
-  surfaceAlt: '#20242D',
-  border: '#2B303B',
+  raised: '#232833',
+  line: '#2B303B',
+  control: '#727A8A',
   text: '#F3F1EC',
   textMuted: '#A3A9B6',
-  textSubtle: '#969EAD',
-  accent: '#F2B544',
-  accentMuted: 'rgba(242, 181, 68, 0.16)',
-  onAccent: '#1A1405',
   chord: '#F2B544',
-  danger: '#FF6B6B',
+  tape: '#F3F1EC',
+  onTape: '#14161A',
+  tapeSoft: '#3A4150',
+  bridge: '#7DB8FF',
+  danger: '#FF7B7B',
   success: '#3DD68C',
-  flat: '#5AA9FF',
-  sharp: '#FF7A59',
-  overlay: 'rgba(0, 0, 0, 0.55)',
+  flat: '#7DB8FF',
+  sharp: '#FF8A6B',
 };
 
-/** Paper-like light theme for daylight rehearsals. */
+/** Light theme for daylight rehearsals. */
 export const lightColors: ColorPalette = {
-  background: '#F7F4EE',
-  surface: '#FFFFFF',
-  surfaceAlt: '#EFEAE0',
-  border: '#E1D9CB',
-  text: '#1C1B19',
-  textMuted: '#625D55',
-  textSubtle: '#706A60',
-  accent: '#A64708',
-  accentMuted: 'rgba(194, 86, 12, 0.12)',
-  onAccent: '#FFFFFF',
-  chord: '#B4490A',
-  danger: '#C62828',
-  success: '#1E9E5A',
-  flat: '#1F6FD1',
-  sharp: '#D2452B',
-  overlay: 'rgba(0, 0, 0, 0.35)',
+  background: '#FBFCFD',
+  surface: '#EEF1F4',
+  raised: '#E0E5EA',
+  line: '#D3D9E0',
+  control: '#6D7684',
+  text: '#14161A',
+  textMuted: '#535B67',
+  chord: '#8A4A00',
+  tape: '#14161A',
+  onTape: '#FBFCFD',
+  tapeSoft: '#D3D9E0',
+  bridge: '#1D5FB4',
+  danger: '#B3261E',
+  success: '#0C7A42',
+  flat: '#1D5FB4',
+  sharp: '#B83A1B',
+};
+
+/** Black screen and the strongest contrast, for reading at a distance in the dark. */
+export const stageColors: ColorPalette = {
+  ...darkColors,
+  background: '#000000',
+  text: '#FFFFFF',
+  chord: '#FFC94D',
+  tape: '#FFFFFF',
+  onTape: '#000000',
 };

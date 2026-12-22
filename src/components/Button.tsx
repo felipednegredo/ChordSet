@@ -17,10 +17,10 @@ export interface ButtonProps {
 export function Button({ label, onPress, variant = 'primary', icon, loading, disabled, style }: ButtonProps) {
   const { colors } = useTheme();
   const palette = {
-    primary: { bg: colors.accent, fg: colors.onAccent, border: colors.accent },
-    secondary: { bg: colors.surfaceAlt, fg: colors.text, border: colors.border },
-    ghost: { bg: 'transparent', fg: colors.accent, border: 'transparent' },
-    danger: { bg: 'transparent', fg: colors.danger, border: colors.danger },
+    primary: { bg: colors.tape, pressed: colors.tape, fg: colors.onTape, border: colors.tape },
+    secondary: { bg: 'transparent', pressed: colors.raised, fg: colors.text, border: colors.control },
+    ghost: { bg: 'transparent', pressed: colors.raised, fg: colors.text, border: 'transparent' },
+    danger: { bg: 'transparent', pressed: colors.raised, fg: colors.danger, border: colors.danger },
   }[variant];
   const inactive = disabled || loading;
 
@@ -29,13 +29,14 @@ export function Button({ label, onPress, variant = 'primary', icon, loading, dis
       onPress={onPress}
       disabled={inactive}
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: inactive, busy: loading }}
       style={({ pressed }) => [
         styles.button,
         {
-          backgroundColor: palette.bg,
+          backgroundColor: pressed ? palette.pressed : palette.bg,
           borderColor: palette.border,
-          opacity: inactive ? 0.5 : pressed ? 0.75 : 1,
+          opacity: inactive ? 0.45 : pressed && variant === 'primary' ? 0.8 : 1,
         },
         style,
       ]}
@@ -45,7 +46,10 @@ export function Button({ label, onPress, variant = 'primary', icon, loading, dis
       ) : (
         <View style={styles.content}>
           {icon ? <Icon name={icon} size={20} color={palette.fg} /> : null}
-          <AppText variant="bodyStrong" style={{ color: palette.fg }}>
+          <AppText
+            variant="bodyStrong"
+            style={[styles.label, { color: palette.fg }, variant === 'ghost' && styles.underline]}
+          >
             {label}
           </AppText>
         </View>
@@ -57,11 +61,14 @@ export function Button({ label, onPress, variant = 'primary', icon, loading, dis
 const styles = StyleSheet.create({
   button: {
     minHeight: TOUCH_TARGET,
-    paddingHorizontal: spacing.xl,
-    borderRadius: radius.md,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radius.control,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   content: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  label: { flexShrink: 1 },
+  /** A text-only button needs something besides colour to look like one. */
+  underline: { textDecorationLine: 'underline' },
 });

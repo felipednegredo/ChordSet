@@ -22,7 +22,7 @@ export interface Song {
   updatedAt: string;
 }
 
-export type SongSummary = Omit<Song, 'content' | 'rhythm' | 'tempo' | 'sourceUrl'>;
+export type SongSummary = Omit<Song, 'rhythm' | 'tempo' | 'sourceUrl'>;
 
 export interface SongInput {
   title: string;

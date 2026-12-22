@@ -18,12 +18,10 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
   const { colors } = useTheme();
   return (
     <View style={styles.wrapper}>
-      <AppText variant="label" color="textMuted">
-        {label}
-      </AppText>
+      <AppText variant="label">{label}</AppText>
       <TextInput
         ref={ref}
-        placeholderTextColor={colors.textSubtle}
+        placeholderTextColor={colors.textMuted}
         multiline={multiline}
         accessibilityLabel={label}
         style={[
@@ -33,7 +31,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
           {
             color: colors.text,
             backgroundColor: colors.surface,
-            borderColor: error ? colors.danger : colors.border,
+            borderColor: error ? colors.danger : colors.control,
           },
           style,
         ]}
@@ -53,13 +51,14 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
 });
 
 const styles = StyleSheet.create({
-  wrapper: { gap: spacing.xs },
+  wrapper: { gap: spacing.sm },
   input: {
     minHeight: 52,
     borderWidth: 1,
-    borderRadius: radius.md,
+    borderRadius: radius.control,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
+    fontFamily: fonts.text,
     fontSize: 17,
   },
   multiline: { minHeight: 260, textAlignVertical: 'top', fontSize: 15, lineHeight: 22 },
