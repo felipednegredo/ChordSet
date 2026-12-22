@@ -1,7 +1,9 @@
 import type {
+  DeletedItem,
   Repertoire,
   RepertoireEntry,
   RepertoireEntryOverrides,
+  RepertoireImport,
   RepertoireInput,
   RepertoireSummary,
   Song,
@@ -14,7 +16,16 @@ import type {
  * Repository contracts. The app talks to these interfaces only, so a future
  * cloud-synced or remote implementation can replace the SQLite one.
  */
-export interface SongRepository {
+/** Deleting is a two-step thing: `remove` sends to the trash, `purge` is for good. */
+export interface TrashActions {
+  remove(id: string): Promise<void>;
+  /** Brings the item back exactly as it was, including its place in repertoires. */
+  restore(id: string): Promise<void>;
+  purge(id: string): Promise<void>;
+  listDeleted(): Promise<DeletedItem[]>;
+}
+
+export interface SongRepository extends TrashActions {
   list(query?: SongQuery): Promise<SongSummary[]>;
   getById(id: string): Promise<Song | null>;
   create(input: SongInput): Promise<Song>;
@@ -23,15 +34,17 @@ export interface SongRepository {
   setCurrentKey(id: string, key: string): Promise<void>;
   setCapo(id: string, capo: number): Promise<void>;
   setRhythm(id: string, rhythm: string, tempo: number | null): Promise<void>;
-  remove(id: string): Promise<void>;
+  /** Songs added after a date; null counts all of them. */
+  countCreatedAfter(date: string | null): Promise<number>;
 }
 
-export interface RepertoireRepository {
+export interface RepertoireRepository extends TrashActions {
   list(): Promise<RepertoireSummary[]>;
   getById(id: string): Promise<Repertoire | null>;
   create(input: RepertoireInput): Promise<Repertoire>;
   update(id: string, input: RepertoireInput): Promise<Repertoire>;
-  remove(id: string): Promise<void>;
+  /** Creates the repertoire and its songs together: either everything is saved or nothing is. */
+  importShared(input: RepertoireImport): Promise<Repertoire>;
 
   listEntries(repertoireId: string): Promise<RepertoireEntry[]>;
   getEntry(entryId: string): Promise<RepertoireEntry | null>;

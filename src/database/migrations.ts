@@ -93,4 +93,15 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 4,
+    name: 'trash',
+    up: async (db) => {
+      // NULL = in use; otherwise the ISO date it went to the trash.
+      await db.execAsync(`
+        ALTER TABLE songs ADD COLUMN deleted_at TEXT;
+        ALTER TABLE repertoires ADD COLUMN deleted_at TEXT;
+      `);
+    },
+  },
 ];

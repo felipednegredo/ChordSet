@@ -1,28 +1,13 @@
 import { formatIsoDate, parseBrazilianDate } from '../../services/dates';
-import type {
-  Repertoire,
-  RepertoireEntry,
-  RepertoireInput,
-  RepertoireRepository,
-  SongInput,
-  SongRepository,
-} from '../../types';
-import { isValidKey } from '../chords';
+import type { Repertoire, RepertoireEntry, RepertoireImport, SongRepository } from '../../types';
+import { isValidKey, MAX_CAPO } from '../chords';
 import { validateSongInput } from '../songs/songValidation';
 
 const PREFIX = 'CHORDSET:1\n';
 const MAX_LENGTH = 2000000;
 const MAX_SONGS = 300;
 
-interface SharedEntry {
-  song: SongInput;
-  key: string | null;
-  capo: number | null;
-}
-
-export interface SharedRepertoire extends RepertoireInput {
-  entries: SharedEntry[];
-}
+type SharedEntry = RepertoireImport['entries'][number];
 
 function invalid(): never {
   throw new Error('Mensagem de repertório inválida ou incompatível.');
@@ -39,11 +24,12 @@ function str(value: unknown): string {
 }
 
 function capo(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > 12) return invalid();
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < 0 || value > MAX_CAPO)
+    return invalid();
   return value;
 }
 
-export function parseSharedRepertoire(text: string): SharedRepertoire {
+export function parseSharedRepertoire(text: string): RepertoireImport {
   const raw = text.trim();
   if (!raw.startsWith(PREFIX) || raw.length > MAX_LENGTH) return invalid();
   const data = record(JSON.parse(raw.slice(PREFIX.length)));
@@ -105,38 +91,4 @@ export async function exportRepertoire(
   const message = PREFIX + JSON.stringify({ name: repertoire.name, date: repertoire.date, entries: items });
   parseSharedRepertoire(message);
   return message;
-}
-
-export async function importRepertoire(
-  payload: SharedRepertoire,
-  songs: SongRepository,
-  repertoires: RepertoireRepository,
-): Promise<Repertoire> {
-  const created: string[] = [];
-  const reused = new Map<string, string>();
-  const repertoire = await repertoires.create({ name: payload.name, date: payload.date });
-  try {
-    const ids: string[] = [];
-    for (const entry of payload.entries) {
-      const fingerprint = JSON.stringify(entry.song);
-      let id = reused.get(fingerprint);
-      if (!id) {
-        id = (await songs.create(entry.song)).id;
-        created.push(id);
-        reused.set(fingerprint, id);
-      }
-      ids.push(id);
-    }
-    await repertoires.addSongs(repertoire.id, ids);
-    const entries = await repertoires.listEntries(repertoire.id);
-    for (const [index, entry] of entries.entries()) {
-      const { key, capo } = payload.entries[index];
-      await repertoires.updateEntryOverrides(entry.id, { key, capo });
-    }
-    return repertoire;
-  } catch (error) {
-    await repertoires.remove(repertoire.id);
-    for (const id of created) await songs.remove(id);
-    throw error;
-  }
 }

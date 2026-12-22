@@ -21,6 +21,8 @@ import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
 import { logError, toUserMessage } from '../../../services/errors';
 import { spacing } from '../../../theme';
 import type { SongSearchField, SongSummary } from '../../../types';
+import { BackupReminder } from '../../backup/components/BackupReminder';
+import { UndoDeleteBar } from '../../backup/components/UndoDeleteBar';
 import { SongListItem } from '../components/SongListItem';
 
 export function SongLibraryScreen() {
@@ -109,6 +111,7 @@ export function SongLibraryScreen() {
             />
           }
         />
+        <BackupReminder />
         <SearchField value={text} onChangeText={setText} placeholder="Buscar por título ou artista" />
         <View style={styles.filters}>
           <Chip label="Todas" selected={!favoritesOnly} onPress={() => setFavoritesOnly(false)} />
@@ -155,6 +158,7 @@ export function SongLibraryScreen() {
         />
       )}
 
+      <UndoDeleteBar actions={songs} onRestored={reload} />
       {data && (data.length > 0 || !!text || favoritesOnly) ? (
         <Fab icon="add" label="Nova cifra" onPress={() => router.push('/song/new')} />
       ) : null}

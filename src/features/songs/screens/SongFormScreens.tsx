@@ -3,6 +3,7 @@ import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 
 import { Button, EmptyState, ErrorState, LoadingView } from '../../../components';
+import { TRASH_DAYS } from '../../../database/constants';
 import { useRepositories } from '../../../database/useRepositories';
 import { useAsyncResource } from '../../../hooks/useAsyncResource';
 import { logError, toUserMessage } from '../../../services/errors';
@@ -103,22 +104,26 @@ export function EditSongScreen() {
   };
 
   const confirmDelete = () => {
-    Alert.alert('Excluir cifra', `"${song.title}" também sairá de todos os repertórios.`, [
-      { text: 'Cancelar', style: 'cancel' },
-      {
-        text: 'Excluir',
-        style: 'destructive',
-        onPress: async () => {
-          try {
-            await songs.remove(song.id);
-            router.dismissTo('/');
-          } catch (err) {
-            logError('deleteSong', err);
-            Alert.alert('Não foi possível excluir', toUserMessage(err));
-          }
+    Alert.alert(
+      'Excluir cifra',
+      `"${song.title}" sairá da biblioteca e dos repertórios. Você pode recuperá-la na lixeira por ${TRASH_DAYS} dias.`,
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Excluir',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              await songs.remove(song.id);
+              router.dismissTo({ pathname: '/', params: { deletedId: song.id, deletedName: song.title } });
+            } catch (err) {
+              logError('deleteSong', err);
+              Alert.alert('Não foi possível excluir', toUserMessage(err));
+            }
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
   return (

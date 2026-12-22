@@ -34,6 +34,15 @@ export interface SongInput {
   favorite?: boolean;
 }
 
+/** Something that can still be recovered from the trash. */
+export interface DeletedItem {
+  id: string;
+  name: string;
+  detail: string;
+  /** ISO date it was deleted. */
+  deletedAt: string;
+}
+
 export type SongSearchField = 'all' | 'title' | 'artist';
 
 export interface SongQuery {
@@ -69,6 +78,11 @@ export interface RepertoireEntry {
   key: string | null;
   capo: number | null;
   song: SongSummary;
+}
+
+/** A repertoire received from someone else, written in one go. */
+export interface RepertoireImport extends RepertoireInput {
+  entries: { song: SongInput; key: string | null; capo: number | null }[];
 }
 
 export interface RepertoireEntryOverrides {

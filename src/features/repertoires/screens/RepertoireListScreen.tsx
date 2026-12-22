@@ -19,14 +19,15 @@ import { useAsyncResource } from '../../../hooks/useAsyncResource';
 import { toUserMessage } from '../../../services/errors';
 import { normalizeForSearch } from '../../../services/text';
 import { spacing, useTheme } from '../../../theme';
+import { UndoDeleteBar } from '../../backup/components/UndoDeleteBar';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { importRepertoire, parseSharedRepertoire } from '../sharing';
+import { parseSharedRepertoire } from '../sharing';
 import type { RepertoireSummary } from '../../../types';
 import { RepertoireCard } from '../components/RepertoireCard';
 
 export function RepertoireListScreen() {
   const router = useRouter();
-  const { repertoires, songs } = useRepositories();
+  const { repertoires } = useRepositories();
   const { colors } = useTheme();
   const [importOpen, setImportOpen] = useState(false);
   const [sharedText, setSharedText] = useState('');
@@ -49,7 +50,7 @@ export function RepertoireListScreen() {
     setImporting(true);
     try {
       const payload = parseSharedRepertoire(sharedText);
-      const item = await importRepertoire(payload, songs, repertoires);
+      const item = await repertoires.importShared(payload);
       setSharedText('');
       setImportOpen(false);
       await reload();
@@ -157,6 +158,7 @@ export function RepertoireListScreen() {
           }
         />
       )}
+      <UndoDeleteBar actions={repertoires} onRestored={reload} />
       {data?.length ? (
         <Fab icon="add" label="Novo repertório" onPress={() => router.push('/repertoire/new')} />
       ) : null}
