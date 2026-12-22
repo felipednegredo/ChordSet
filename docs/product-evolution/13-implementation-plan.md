@@ -83,13 +83,15 @@
 ### R06. Cifra visível em qualquer orientação
 
 - **Por quê:** É a tela mais usada, e deitada ela não mostra letra.
-- **Evidência:** A10, A11. `comparacoes/cifra-paisagem.png`.
-- **Arquivos:** `SongViewerScreen.tsx`, `ViewerToolbar.tsx`, `ChordSheetView.tsx`
-- **Como:** Cabeçalho de uma linha. "Aprender" vai para a barra. Em altura menor que 500 dp, controles em uma faixa. Trecho sem acorde não reserva altura. Colunas só acima de 600 dp.
+- **Evidência:** A10, A11, A14, A15. `comparacoes/cifra-paisagem.png`, `android/cabecalho-apos-trocar-tema.png`.
+- **Arquivos:** `SongViewerScreen.tsx`, `ViewerToolbar.tsx`, `ChordSheetView.tsx`, `app/_layout.tsx`
+- **Como:** Isolar e corrigir a cor do cabeçalho nativo na troca de tema. Um rótulo de acessibilidade por linha, com palavras inteiras. Cabeçalho de uma linha. "Aprender" vai para a barra. Em altura menor que 500 dp, controles em uma faixa. Trecho sem acorde não reserva altura. Colunas só acima de 600 dp.
 - **Aceite:**
   - [ ] Em 844×390 aparecem ao menos dois versos
   - [ ] Em 360×640 a primeira seção começa até 120 px do topo
   - [ ] Nenhuma linha quebrada deixa vazio maior que a entrelinha
+  - [ ] Trocar o tema com o app aberto mantém os botões do topo legíveis
+  - [ ] TalkBack lê palavras inteiras e alcança todos os botões da barra
 
 ## P1. Melhorias essenciais
 
@@ -109,7 +111,7 @@
 - **Por quê:** As próximas mudanças mexem em tela e banco, hoje sem proteção.
 - **Evidência:** Doc 12.
 - **Arquivos:** `jest`, nova `e2e/`, `src/database`
-- **Como:** Banco com SQLite em Node. Cinco fluxos em emulador.
+- **Como:** Banco com SQLite em Node. Seis fluxos em emulador.
 - **Aceite:**
   - [ ] Migrations v1 a v4 testadas com dados
   - [ ] Os cinco fluxos rodam em até 10 minutos

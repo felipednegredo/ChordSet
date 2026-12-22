@@ -33,13 +33,13 @@ Estudo de produto feito em 22/12/2026 sobre o commit `5d311c1`. Nenhum código d
 ## Pasta `assets/`
 
 - `prototipos/`: `index.html` (atual × proposta, cinco tamanhos), `app.html` (14 telas), `direcoes.html` (três direções).
-- `screenshots/`: `atual/`, `proposta/`, `comparacoes/`, `direcoes/`.
+- `screenshots/`: `android/`, `atual/`, `proposta/`, `comparacoes/`, `direcoes/`.
 - `wireframes/wireframes.svg`: estrutura das telas-chave.
 - `evidencias/`: scripts e resultados dos experimentos (salvos como `.txt` para não entrarem no lint nem no Jest).
 
 ## Limitações do estudo
 
-1. **O app não rodou em Android.** O ambiente não tem emulador nem aceleração, e o download do SDK (`dl.google.com`) estava bloqueado. As telas são do código real rodando via `react-native-web` no Chromium. Microfone, OCR, vibração, WebView, brilho e bateria não foram testados.
+1. **O app não rodou em aparelho real.** Uma passagem pelas telas principais foi feita em emulador Android 11, sem aceleração e sem áudio (`assets/screenshots/android/`). As demais capturas são do código real rodando via `react-native-web` no Chromium. Microfone, OCR, vibração, WebView, brilho, bateria e TalkBack ligado não foram testados.
 2. **Páginas oficiais dos concorrentes não abriram** (rede restrita). Preços e notas vêm de resumos de busca e às vezes divergem.
 3. **Reddit e YouTube:** as buscas não devolveram tópicos utilizáveis. Não há evidência dessas fontes.
 4. **Não houve entrevistas.** Perfis e jornadas são hipóteses apoiadas em avaliações públicas e na leitura do produto.
