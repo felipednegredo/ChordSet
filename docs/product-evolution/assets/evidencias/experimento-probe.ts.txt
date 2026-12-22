@@ -1,0 +1,26 @@
+import { parseChordSheet, transposeSheet, normalizeToChordPro, collectChords, transposeChord, simplifyChord, isChordLine, getFingerings, shapesKey, transposeKey } from '../../features/chords';
+import { computePlaybackDisplay } from '../../features/songs/playback';
+import { guessKey } from '../../features/songs/webImport';
+const j=(x:any)=>JSON.stringify(x);
+test('probe',()=>{
+ const o:string[]=[];
+ o.push('repeat '+j(parseChordSheet('[Intro] G D | Em C (2x)').sections));
+ o.push('repeat roundtrip '+j(normalizeToChordPro('G D | Em C (2x)\n\nG    D\nletra aqui')));
+ o.push('refrao '+j(parseChordSheet('[Refrão]\nG    D\nletra aqui\n\n[Verso]\nC\noi').sections.map(s=>[s.kind,s.label,s.lines.map(l=>l.kind)])));
+ o.push('new syntax '+j(parseChordSheet('{start_of_chorus label="Refrão 1"}\n[G]oi\n{end_of_chorus}').sections));
+ o.push('F in G -> C: '+transposeChord('F',5,computePlaybackDisplay({originalKey:'G',soundingKey:'C',capo:0}).accidental));
+ o.push('G in A -> D? '+transposeChord('G',5,computePlaybackDisplay({originalKey:'A',soundingKey:'D',capo:0}).accidental));
+ o.push('Bbm key C#m A->: '+transposeChord('C7',1,'sharp'));
+ for(const [k,d] of [['G',-1],['A',-1],['C',1],['C',3],['E',-1],['D',1]] as any) o.push(`stepKey ${k} ${d} -> ${transposeKey(k,d,'sharp')}`);
+ o.push('capo shapes: Eb capo1 '+shapesKey('Eb',1)+' ; F#m capo2 '+shapesKey('F#m',2)+'; Bb capo 3 '+shapesKey('Bb',3)+'; Db capo1 '+shapesKey('C#',1));
+ for(const l of ['A','E','Em','A E','Do Re','G7M/9','C7+','Am7(b5)','D/F#','G - D','G  D  :|','||: G D :||','E ela vem','Bb º','F#m7(11)','A4','C(add9)','D7sus4','G|D|Em|C','(G D)','G, D','G*','H7'])o.push(`isChordLine(${l}) = ${isChordLine(l)}`);
+ o.push('guessKey relative: '+guessKey('Am  F  C  G\nletra')+' | '+guessKey('F  G  C  Am\nletra')+' | '+guessKey('D  G  D  C  G\nletra'));
+ o.push('tab w/o wrap '+j(parseChordSheet('E|--3--|\nB|--0--|').sections[0].lines.map(l=>l.kind)));
+ o.push('chord over long '+j(parseChordSheet('G               D/F#         Em\nLetra').sections));
+ for(const c of ['C','F','Bm','F#m7(11)','Bb7M(9)','Ebm','C#m7(b5)','Ab','G#°','E7(#9)','A/C#','G/B','C7/9/13'])o.push(`fing ${c}: `+getFingerings(c,'guitar').slice(0,3).map(f=>f.frets.map(x=>x<0?'x':x).join(' ')).join(' | '));
+ // perf
+ const v='[G]Grande é o [D/F#]Senhor e [Em7]mui digno de lou[C7M(9)]vor na cidade do [G]nosso Deus\n';
+ for(const n of [50,500,3000]){const src=v.repeat(n);let t=performance.now();const s=parseChordSheet(src);const a=performance.now()-t;t=performance.now();transposeSheet(s,3,'flat');const b=performance.now()-t;o.push(`parse ${n} lines ${a.toFixed(1)}ms transpose ${b.toFixed(1)}ms`)}
+ let t=performance.now();getFingerings('F#m7(9)','guitar');o.push('fingering cold '+(performance.now()-t).toFixed(1)+'ms');
+ require('fs').writeFileSync('/tmp/claude-0/s/205914593965/scratchpad/exp/probe.txt',o.join('\n'));
+});

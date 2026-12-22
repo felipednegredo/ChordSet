@@ -1,0 +1,20 @@
+ATUAL acerto-ok snr40 rasgueado3ms/corda aceito=58% inconclusivo=14% | C:6 D:8 E:5 F:8 G:6 A:8 Am:8 Bm:7 Dm:8 Em:4 E7:3 A7:7 D7:5 G7:5 Am7:6 Em7:5 C7M:4 D/F#:1
+ATUAL acerto-ok snr40 rasgueado12ms/corda aceito=36% inconclusivo=39% | C:4 D:7 E:1 F:3 G:2 A:7 Am:7 Bm:3 Dm:6 Em:1 E7:1 A7:4 D7:5 G7:1 Am7:5 Em7:1 C7M:6 D/F#:0
+ATUAL acerto-ok snr40 rasgueado25ms/corda aceito=13% inconclusivo=50% | C:3 D:5 E:0 F:1 G:2 A:4 Am:0 Bm:0 Dm:0 Em:0 E7:0 A7:2 D7:3 G7:0 Am7:0 Em7:0 C7M:4 D/F#:0
+ATUAL acerto-ok snr25 rasgueado3ms/corda aceito=52% inconclusivo=19% | C:8 D:5 E:6 F:5 G:4 A:9 Am:3 Bm:5 Dm:6 Em:3 E7:5 A7:6 D7:5 G7:3 Am7:6 Em7:5 C7M:6 D/F#:3
+ATUAL acerto-ok snr25 rasgueado12ms/corda aceito=38% inconclusivo=35% | C:6 D:7 E:3 F:3 G:3 A:7 Am:8 Bm:4 Dm:4 Em:3 E7:1 A7:3 D7:5 G7:0 Am7:5 Em7:2 C7M:3 D/F#:1
+ATUAL acerto-ok snr25 rasgueado25ms/corda aceito=14% inconclusivo=54% | C:4 D:5 E:0 F:3 G:0 A:5 Am:0 Bm:0 Dm:0 Em:0 E7:0 A7:2 D7:6 G7:0 Am7:0 Em7:0 C7M:1 D/F#:0
+ATUAL acerto-ok snr15 rasgueado3ms/corda aceito=56% inconclusivo=14% | C:7 D:8 E:9 F:7 G:3 A:9 Am:8 Bm:5 Dm:7 Em:7 E7:2 A7:8 D7:4 G7:4 Am7:4 Em7:5 C7M:3 D/F#:1
+ATUAL acerto-ok snr15 rasgueado12ms/corda aceito=33% inconclusivo=42% | C:3 D:8 E:4 F:3 G:2 A:7 Am:4 Bm:2 Dm:4 Em:2 E7:0 A7:2 D7:5 G7:0 Am7:3 Em7:3 C7M:6 D/F#:1
+ATUAL acerto-ok snr15 rasgueado25ms/corda aceito=16% inconclusivo=49% | C:3 D:7 E:2 F:2 G:3 A:2 Am:0 Bm:0 Dm:0 Em:0 E7:1 A7:2 D7:3 G7:0 Am7:0 Em7:0 C7M:2 D/F#:1
+ATUAL falso-aceite snr25: 10/586 {"C>Em":1,"C>Em7":2,"F>Am7":1,"Am>Am7":1,"Em>E7":1,"A7>E7":1,"G7>D7":1,"Am7>Em7":1,"C7M>Em7":1}
+PROTOTIPO acerto-ok snr40 rasgueado3ms/corda aceito=93% inconclusivo=0% | C:8 D:10 E:10 F:10 G:10 A:10 Am:10 Bm:10 Dm:10 Em:10 E7:10 A7:10 D7:10 G7:5 Am7:10 Em7:9 C7M:10 D/F#:5
+PROTOTIPO acerto-ok snr40 rasgueado12ms/corda aceito=92% inconclusivo=0% | C:9 D:10 E:10 F:10 G:10 A:10 Am:10 Bm:10 Dm:10 Em:9 E7:10 A7:10 D7:10 G7:3 Am7:10 Em7:10 C7M:10 D/F#:5
+PROTOTIPO acerto-ok snr40 rasgueado25ms/corda aceito=92% inconclusivo=0% | C:10 D:10 E:9 F:10 G:10 A:10 Am:10 Bm:10 Dm:10 Em:9 E7:10 A7:10 D7:10 G7:3 Am7:10 Em7:10 C7M:10 D/F#:4
+PROTOTIPO acerto-ok snr25 rasgueado3ms/corda aceito=93% inconclusivo=0% | C:10 D:10 E:9 F:10 G:10 A:10 Am:10 Bm:10 Dm:10 Em:9 E7:10 A7:10 D7:10 G7:5 Am7:10 Em7:10 C7M:10 D/F#:5
+PROTOTIPO acerto-ok snr25 rasgueado12ms/corda aceito=91% inconclusivo=0% | C:8 D:10 E:9 F:10 G:10 A:10 Am:10 Bm:10 Dm:10 Em:8 E7:10 A7:10 D7:10 G7:3 Am7:9 Em7:10 C7M:10 D/F#:7
+PROTOTIPO acerto-ok snr25 rasgueado25ms/corda aceito=89% inconclusivo=0% | C:9 D:10 E:8 F:10 G:10 A:10 Am:10 Bm:10 Dm:10 Em:6 E7:10 A7:10 D7:10 G7:3 Am7:10 Em7:10 C7M:10 D/F#:4
+PROTOTIPO acerto-ok snr15 rasgueado3ms/corda aceito=91% inconclusivo=0% | C:9 D:10 E:8 F:10 G:10 A:10 Am:10 Bm:10 Dm:10 Em:8 E7:10 A7:9 D7:10 G7:6 Am7:10 Em7:10 C7M:10 D/F#:3
+PROTOTIPO acerto-ok snr15 rasgueado12ms/corda aceito=90% inconclusivo=0% | C:9 D:10 E:7 F:10 G:10 A:10 Am:10 Bm:10 Dm:10 Em:8 E7:10 A7:10 D7:10 G7:3 Am7:10 Em7:10 C7M:10 D/F#:5
+PROTOTIPO acerto-ok snr15 rasgueado25ms/corda aceito=94% inconclusivo=0% | C:9 D:10 E:9 F:10 G:10 A:10 Am:10 Bm:10 Dm:10 Em:10 E7:9 A7:10 D7:10 G7:7 Am7:10 Em7:10 C7M:9 D/F#:7
+PROTOTIPO falso-aceite snr25: 2/586 {"C>C7M":1,"Em>Em7":1}

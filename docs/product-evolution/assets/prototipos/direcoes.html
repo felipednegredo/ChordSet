@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ChordSet, três direções visuais</title>
+    <style>
+      @font-face {
+        font-family: Barlow C;
+        font-weight: 700;
+        src: url(fontes/barlow-condensed-latin-700-normal.woff2);
+      }
+      @font-face {
+        font-family: Atkinson;
+        font-weight: 200 800;
+        src: url(fontes/atkinson-hyperlegible-next-latin-wght-normal.woff2);
+      }
+      @font-face {
+        font-family: Familjen;
+        font-weight: 400 700;
+        src: url(fontes/familjen-grotesk-latin-wght-normal.woff2);
+      }
+      @font-face {
+        font-family: Archivo V;
+        font-weight: 100 900;
+        font-stretch: 62% 125%;
+        src: url(fontes/archivo-latin-wdth-normal.woff2);
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        background: #dfe3e7;
+        color: #14161a;
+        font:
+          17px/1.45 Atkinson,
+          sans-serif;
+        padding: 40px 32px 80px;
+      }
+      header,
+      .dir {
+        max-width: 1500px;
+        margin: 0 auto;
+      }
+      h1 {
+        font: 700 44px/1 'Barlow C';
+        margin-bottom: 8px;
+      }
+      .dir {
+        margin-top: 56px;
+      }
+      .dir h2 {
+        font: 700 32px/1.1 'Barlow C';
+      }
+      .dir > p {
+        max-width: 68ch;
+        margin: 6px 0 20px;
+      }
+      .tel {
+        display: flex;
+        gap: 20px;
+        overflow-x: auto;
+        padding-bottom: 12px;
+      }
+      .t {
+        width: 350px;
+        height: 700px;
+        flex: none;
+        overflow: hidden;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+      }
+      .t footer {
+        margin-top: auto;
+      }
+      .c {
+        white-space: pre;
+      }
+
+      /* A. Fita */
+      .a .t {
+        background: #0f1115;
+        color: #f3f1ec;
+        padding: 24px 20px;
+      }
+      .a h3 {
+        font: 700 40px/1 'Barlow C';
+      }
+      .a .m {
+        color: #a3a9b6;
+        font-size: 15px;
+      }
+      .a .f {
+        display: flex;
+        gap: 3px;
+        margin: 16px 0;
+      }
+      .a .f i {
+        height: 14px;
+        background: #3a4150;
+      }
+      .a .f .r {
+        background: #f3f1ec;
+      }
+      .a .f .p {
+        background: #7db8ff;
+      }
+      .a .b {
+        background: #f3f1ec;
+        color: #14120d;
+        border-radius: 10px;
+        padding: 15px;
+        text-align: center;
+        font-weight: 700;
+      }
+      .a .c {
+        font: 700 20px/1.2 'Barlow C';
+        color: #f2b544;
+      }
+      .a .l {
+        font-size: 19px;
+        line-height: 1.25;
+        margin-bottom: 9px;
+      }
+      .a .tag {
+        font: 700 16px/1 'Barlow C';
+        padding: 7px 10px;
+        display: inline-block;
+        margin: 14px 0 8px;
+        background: #3a4150;
+      }
+      .a .tag.r {
+        background: #f3f1ec;
+        color: #14120d;
+      }
+      .a .row {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+        padding: 15px 0;
+        border-bottom: 1px solid #2b303b;
+      }
+      .a .row b:first-child {
+        font: 700 28px/1 'Barlow C';
+        color: #f2b544;
+        width: 36px;
+      }
+      .a .pal {
+        background: #000;
+      }
+
+      /* B. Caderno */
+      .b .t {
+        background: #fff;
+        color: #1b1c1f;
+        padding: 24px 22px 24px 58px;
+        font-family: Familjen, sans-serif;
+      }
+      .b .t::before {
+        content: '';
+        position: absolute;
+        left: 44px;
+        top: 0;
+        bottom: 0;
+        width: 1.5px;
+        background: #e58a92;
+      }
+      .b h3 {
+        font: 600 32px/1.05 Familjen;
+        letter-spacing: -0.02em;
+      }
+      .b .m {
+        color: #5b6068;
+      }
+      .b .c {
+        font: 600 17px/1.2 Familjen;
+        color: #1b3fb0;
+      }
+      .b .l {
+        font-size: 18px;
+        line-height: 1.25;
+        margin-bottom: 9px;
+      }
+      .b .mg {
+        position: absolute;
+        left: 0;
+        width: 44px;
+        text-align: center;
+        font-weight: 600;
+        color: #1b3fb0;
+        font-size: 15px;
+      }
+      .b .mg.r {
+        color: #fff;
+        background: #1b3fb0;
+        padding: 2px 0;
+      }
+      .b .nota {
+        color: #c0232f;
+        font-weight: 600;
+        font-size: 16px;
+      }
+      .b .row {
+        padding: 13px 0;
+        border-bottom: 1px solid #c9d6ea;
+      }
+      .b .b1 {
+        color: #1b3fb0;
+        font-weight: 700;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+        font-size: 18px;
+      }
+      .b .no {
+        background: #10131c;
+        color: #eceef3;
+      }
+      .b .no .c,
+      .b .no .mg {
+        color: #8fb0ff;
+      }
+      .b .no .mg.r {
+        background: #8fb0ff;
+        color: #10131c;
+      }
+      .b .no .nota {
+        color: #ff9aa2;
+      }
+
+      /* C. Painel */
+      .c3 .t {
+        background: #14342b;
+        color: #f0ead6;
+        font-family: 'Archivo V', sans-serif;
+      }
+      .c3 .vis {
+        background: #0a1c17;
+        padding: 20px;
+      }
+      .c3 .pn {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border-top: 2px solid #f0ead6;
+      }
+      .c3 .pn div {
+        padding: 12px 14px;
+        border-right: 1px solid #3f6257;
+      }
+      .c3 .pn div:last-child {
+        border: 0;
+      }
+      .c3 .pn small {
+        display: block;
+        font-size: 13px;
+        color: #b9ccc1;
+      }
+      .c3 .pn b {
+        font: 800 34px/1.1 'Archivo V';
+        font-stretch: 110%;
+      }
+      .c3 h3 {
+        font: 800 27px/1.1 'Archivo V';
+        font-stretch: 118%;
+      }
+      .c3 .m {
+        color: #b9ccc1;
+        font-size: 15px;
+      }
+      .c3 .c {
+        font: 700 18px/1.2 'Archivo V';
+        font-stretch: 85%;
+        color: #ffc24a;
+      }
+      .c3 .l {
+        font-size: 18px;
+        line-height: 1.25;
+        margin-bottom: 9px;
+      }
+      .c3 .sw {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 8px;
+        padding: 12px;
+      }
+      .c3 .sw span {
+        background: #0a1c17;
+        border-radius: 6px;
+        min-height: 64px;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        font-size: 14px;
+        border-bottom: 4px solid #3f6257;
+      }
+      .c3 .sw .on {
+        background: #f0ead6;
+        color: #14342b;
+        border-color: #ffc24a;
+      }
+      .c3 .row {
+        padding: 14px 20px;
+        border-bottom: 1px solid #3f6257;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .c3 .row b:last-child {
+        color: #ffc24a;
+        font-size: 22px;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Três direções visuais</h1>
+      <p>
+        Mesmo conteúdo e mesmas quatro telas: início, cifra, repertório e palco. Muda a ideia que organiza
+        cada uma.
+      </p>
+    </header>
+
+    <section class="dir a">
+      <h2>A. Fita (recomendada)</h2>
+      <p>
+        Vem da fita que marca o chão do palco. Cada seção é um pedaço de fita, e a música inteira vira um mapa
+        que se toca para navegar. Âmbar aparece só em acorde e tom.
+      </p>
+      <div class="tel">
+        <div class="t">
+          <p class="m">Continuar de onde parou</p>
+          <h3>Caminho de Volta</h3>
+          <div class="f">
+            <i style="flex: 1"></i><i style="flex: 4"></i><i class="r" style="flex: 4"></i
+            ><i style="flex: 4"></i><i class="r" style="flex: 4"></i><i class="p" style="flex: 3"></i
+            ><i class="r" style="flex: 2"></i>
+          </div>
+          <p class="b">Abrir cifra</p>
+          <h3 style="font-size: 24px; margin-top: 36px">Próximo repertório</h3>
+          <p class="m">Culto de domingo, 19h</p>
+          <div class="row"><b>A</b><span>Amazing Grace</span></div>
+          <div class="row"><b>E</b><span>Caminho de Volta</span></div>
+          <div class="row"><b>F</b><span>Estudo em Fá</span></div>
+        </div>
+        <div class="t">
+          <h3 style="font-size: 24px">Caminho de Volta</h3>
+          <span><span class="tag">Verso 1</span></span>
+          <p class="c">G D/F#</p>
+          <p class="l">Quando a noite chegar devagar</p>
+          <p class="c">Em7 C7M(9)</p>
+          <p class="l">Eu vou lembrar do caminho de volta</p>
+          <span><span class="tag r">Refrão</span></span>
+          <p class="c">C G/B</p>
+          <p class="l">E eu canto alto outra vez</p>
+          <p class="c">Am7 G</p>
+          <p class="l">Para o vento levar a canção</p>
+          <footer>
+            <div class="f">
+              <i style="flex: 1; height: 28px"></i
+              ><i style="flex: 4; height: 28px; outline: 3px solid #f2b544"></i
+              ><i class="r" style="flex: 4; height: 28px"></i><i style="flex: 4; height: 28px"></i
+              ><i class="r" style="flex: 4; height: 28px"></i><i class="p" style="flex: 3; height: 28px"></i>
+            </div>
+            <p class="b">Rolar</p>
+          </footer>
+        </div>
+        <div class="t">
+          <h3>Culto de domingo</h3>
+          <p class="m">4 músicas, 13:45 no total</p>
+          <p class="b" style="margin: 16px 0">Abrir no palco</p>
+          <div class="row">
+            <b>A</b><span>Amazing Grace<br /><span class="m">Começa só voz</span></span>
+          </div>
+          <div class="row">
+            <b>E</b><span>Caminho de Volta<br /><span class="m">Repetir refrão final</span></span>
+          </div>
+          <div class="row"><b>F</b><span>Estudo em Fá</span></div>
+          <div class="row"><b>C</b><span>Luar do Sertão</span></div>
+        </div>
+        <div class="t pal">
+          <div style="display: flex; gap: 14px; align-items: center">
+            <b style="font: 700 44px/1 'Barlow C'; color: #ffc94d">E</b
+            ><b style="font: 700 26px 'Barlow C'">Caminho de Volta</b>
+          </div>
+          <span><span class="tag r">Refrão</span></span>
+          <p class="c" style="font-size: 25px">A E/G#</p>
+          <p class="l" style="font-size: 25px">E eu canto alto outra vez</p>
+          <p class="c" style="font-size: 25px">F#m7 E</p>
+          <p class="l" style="font-size: 25px">Para o vento levar a canção</p>
+          <footer>
+            <div class="f">
+              <i style="flex: 1; height: 34px"></i><i style="flex: 4; height: 34px"></i
+              ><i class="r" style="flex: 4; height: 34px; outline: 3px solid #ffc94d"></i
+              ><i style="flex: 4; height: 34px"></i><i class="r" style="flex: 4; height: 34px"></i>
+            </div>
+            <p>A seguir <b>Estudo em Fá</b></p>
+          </footer>
+        </div>
+      </div>
+    </section>
+
+    <section class="dir b">
+      <h2>B. Caderno</h2>
+      <p>
+        Vem do caderno de cifras à mão. A margem guarda seções e marcações, caneta azul para acordes, vermelha
+        para as suas anotações. Muito boa para estudar de dia. No palco perde contraste estrutural.
+      </p>
+      <div class="tel">
+        <div class="t">
+          <h3>Hoje</h3>
+          <p class="m">Domingo tem culto às 19h</p>
+          <div style="margin-top: 26px">
+            <p class="mg">G</p>
+            <h3 style="font-size: 24px">Caminho de Volta</h3>
+            <p class="nota">parei no verso 2</p>
+            <p class="b1" style="margin-top: 8px">Abrir cifra</p>
+          </div>
+          <h3 style="font-size: 24px; margin-top: 40px">Culto de domingo</h3>
+          <div class="row">
+            <p class="mg">A</p>
+            Amazing Grace
+          </div>
+          <div class="row">
+            <p class="mg">E</p>
+            Caminho de Volta
+          </div>
+          <div class="row">
+            <p class="mg">F</p>
+            Estudo em Fá
+          </div>
+        </div>
+        <div class="t">
+          <h3>Caminho de Volta</h3>
+          <p class="m" style="margin-bottom: 18px">Tom G, 76 BPM</p>
+          <p class="mg" style="top: 118px">V1</p>
+          <p class="c">G D/F#</p>
+          <p class="l">Quando a noite chegar devagar</p>
+          <p class="c">Em7 C7M(9)</p>
+          <p class="l">Eu vou lembrar do caminho</p>
+          <p class="nota">segurar aqui</p>
+          <p class="mg r" style="top: 248px">Ref</p>
+          <p class="c" style="margin-top: 14px">C G/B</p>
+          <p class="l">E eu canto alto outra vez</p>
+          <p class="c">Am7 G</p>
+          <p class="l">Para o vento levar a canção</p>
+        </div>
+        <div class="t">
+          <h3>Culto de domingo</h3>
+          <p class="m">Quatro músicas, 14 minutos</p>
+          <div style="margin-top: 20px">
+            <div class="row">
+              <p class="mg">A</p>
+              Amazing Grace
+              <p class="nota">começa só voz</p>
+            </div>
+            <div class="row">
+              <p class="mg">E</p>
+              Caminho de Volta
+              <p class="nota">repetir refrão final</p>
+            </div>
+            <div class="row">
+              <p class="mg">F</p>
+              Estudo em Fá
+            </div>
+            <div class="row">
+              <p class="mg">C</p>
+              Luar do Sertão
+            </div>
+          </div>
+          <p class="b1" style="margin-top: 26px">Abrir no palco</p>
+        </div>
+        <div class="t no">
+          <h3 style="font-size: 24px">Caminho de Volta</h3>
+          <p class="mg r" style="top: 80px">Ref</p>
+          <p class="c" style="margin-top: 26px; font-size: 23px">A E/G#</p>
+          <p class="l" style="font-size: 23px">E eu canto alto outra vez</p>
+          <p class="c" style="font-size: 23px">F#m7 E</p>
+          <p class="l" style="font-size: 23px">Para o vento levar a canção</p>
+          <p class="nota">repetir na última</p>
+          <footer>Depois: Estudo em Fá, em F</footer>
+        </div>
+      </div>
+    </section>
+
+    <section class="dir c3">
+      <h2>C. Painel</h2>
+      <p>
+        Vem do painel do amplificador e da pedaleira. Tom, capo e andamento ficam sempre à vista, e os
+        controles são chaves grandes embaixo, onde a mão alcança. Ótima no palco, pesada para ler e organizar.
+      </p>
+      <div class="tel">
+        <div class="t">
+          <div class="vis" style="padding-top: 30px">
+            <p class="m">Última música</p>
+            <h3>Caminho de Volta</h3>
+          </div>
+          <div class="pn">
+            <div><small>Tom</small><b>G</b></div>
+            <div><small>Capo</small><b>0</b></div>
+            <div><small>BPM</small><b>76</b></div>
+          </div>
+          <div class="sw" style="grid-template-columns: 1fr 1fr">
+            <span class="on">Abrir cifra</span><span>Treinar</span><span>Afinador</span><span>Metrônomo</span>
+          </div>
+          <div class="row"><b>Culto de domingo</b><span class="m">19h</span></div>
+          <div class="row"><span>Amazing Grace</span><b>A</b></div>
+          <div class="row"><span>Caminho de Volta</span><b>E</b></div>
+        </div>
+        <div class="t">
+          <div class="vis" style="flex: 1">
+            <h3 style="font-size: 20px; margin-bottom: 16px">Caminho de Volta</h3>
+            <p class="m">Verso 1</p>
+            <p class="c">G D/F#</p>
+            <p class="l">Quando a noite chegar devagar</p>
+            <p class="c">Em7 C7M(9)</p>
+            <p class="l">Eu vou lembrar do caminho</p>
+            <p class="m" style="margin-top: 14px">Refrão</p>
+            <p class="c">C G/B</p>
+            <p class="l">E eu canto alto outra vez</p>
+          </div>
+          <div class="pn">
+            <div><small>Tom</small><b>G</b></div>
+            <div><small>Capo</small><b>0</b></div>
+            <div><small>BPM</small><b>76</b></div>
+          </div>
+          <div class="sw">
+            <span>Seção</span><span>Treinar</span><span>Mais</span><span class="on">Rolar</span>
+          </div>
+        </div>
+        <div class="t">
+          <div class="vis" style="padding-top: 30px"><h3>Culto de domingo</h3></div>
+          <div class="pn">
+            <div><small>Músicas</small><b>4</b></div>
+            <div style="grid-column: span 2"><small>Duração</small><b>13:45</b></div>
+          </div>
+          <div class="row"><span>Amazing Grace</span><b>A</b></div>
+          <div class="row"><span>Caminho de Volta</span><b>E</b></div>
+          <div class="row"><span>Estudo em Fá</span><b>F</b></div>
+          <div class="row"><span>Luar do Sertão</span><b>C</b></div>
+          <footer class="sw" style="grid-template-columns: 1fr 1fr">
+            <span>Enviar</span><span class="on">Abrir no palco</span>
+          </footer>
+        </div>
+        <div class="t">
+          <div class="vis" style="flex: 1; background: #000">
+            <p class="m">Refrão</p>
+            <p class="c" style="font-size: 23px">A E/G#</p>
+            <p class="l" style="font-size: 23px">E eu canto alto outra vez</p>
+            <p class="c" style="font-size: 23px">F#m7 E</p>
+            <p class="l" style="font-size: 23px">Para o vento levar a canção</p>
+          </div>
+          <div class="pn">
+            <div><small>Tom</small><b>E</b></div>
+            <div style="grid-column: span 2">
+              <small>A seguir</small><b style="font-size: 22px">Estudo em Fá</b>
+            </div>
+          </div>
+          <div class="sw" style="grid-template-columns: 1fr 1fr 1fr">
+            <span style="min-height: 92px">Anterior</span><span class="on">Avançar</span><span>Próxima</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </body>
+</html>
