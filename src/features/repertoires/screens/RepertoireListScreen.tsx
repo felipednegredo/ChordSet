@@ -134,6 +134,8 @@ export function RepertoireListScreen() {
           </AppText>
         ) : null}
       </View>
+      {/* Above the list: the floating button would cover it at the bottom. */}
+      <UndoDeleteBar actions={repertoires} onRestored={reload} />
       {loading && !data ? (
         <LoadingView />
       ) : error && !data ? (
@@ -167,7 +169,6 @@ export function RepertoireListScreen() {
           }
         />
       )}
-      <UndoDeleteBar actions={repertoires} onRestored={reload} />
       {data?.length ? (
         <Fab icon="add" label="Novo repertório" onPress={() => router.push('/repertoire/new')} />
       ) : null}

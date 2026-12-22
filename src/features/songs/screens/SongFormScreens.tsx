@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Alert } from 'react-native';
 
-import { Button, EmptyState, ErrorState, LoadingView } from '../../../components';
+import { AppText, Button, EmptyState, ErrorState, LoadingView } from '../../../components';
 import { TRASH_DAYS } from '../../../database/constants';
 import { useRepositories } from '../../../database/useRepositories';
 import { useAsyncResource } from '../../../hooks/useAsyncResource';
@@ -44,7 +44,12 @@ function readShared(id: string | undefined): { value: SongInput; link: string } 
   const shared = getSharedText(id);
   if (!shared?.text.trim()) return { value: EMPTY_SONG, link: '' };
   if (isSharedLink(shared.text)) return { value: EMPTY_SONG, link: shared.text.trim() };
-  return { value: fromImport(readSharedText(shared.text, shared.subject)), link: '' };
+  try {
+    return { value: fromImport(readSharedText(shared.text, shared.subject)), link: '' };
+  } catch (error) {
+    logError('readShared', error);
+    return { value: EMPTY_SONG, link: '' };
+  }
 }
 
 export function NewSongScreen() {
@@ -85,7 +90,15 @@ export function NewSongScreen() {
       initialValue={draft.value}
       submitLabel="Salvar cifra"
       onSubmit={create}
-      header={<WebImportCard initialUrl={shared.link} onImported={applyImport} />}
+      header={
+        shared.value.content ? (
+          <AppText color="textMuted" accessibilityRole="header">
+            Texto recebido. Dê um título, confira o tom e a cifra abaixo e salve.
+          </AppText>
+        ) : (
+          <WebImportCard initialUrl={shared.link} onImported={applyImport} />
+        )
+      }
     />
   );
 }

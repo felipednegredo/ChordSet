@@ -141,6 +141,8 @@ export function SongLibraryScreen() {
         ) : null}
       </View>
 
+      {/* Above the list: the floating button would cover it at the bottom. */}
+      <UndoDeleteBar actions={songs} onRestored={reload} />
       {loading && !data ? (
         <LoadingView />
       ) : error && !data ? (
@@ -158,7 +160,6 @@ export function SongLibraryScreen() {
         />
       )}
 
-      <UndoDeleteBar actions={songs} onRestored={reload} />
       {data && (data.length > 0 || !!text || favoritesOnly) ? (
         <Fab icon="add" label="Nova cifra" onPress={() => router.push('/song/new')} />
       ) : null}

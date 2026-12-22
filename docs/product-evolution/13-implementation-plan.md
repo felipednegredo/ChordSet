@@ -1,15 +1,17 @@
 # 13. Plano de implementação
 
-**Nada aqui começa sem a sua aprovação.** Cada ficha é um ou mais PRs pequenos, com `npm run validate` verde.
+**P0 aprovado e implementado em dezembro de 2026. P1 em diante espera aprovação.** Cada ficha é um ou mais PRs pequenos, com `npm run validate` verde.
+
+Caixa marcada = verificada, com o meio indicado. Caixa vazia no P0 = ainda falta conferir.
 
 ## Decisões pendentes
 
-| #   | Decisão                                          | Recomendação                               |
-| --- | ------------------------------------------------ | ------------------------------------------ |
-| D1  | Aprovar o P0                                     | Sim, na ordem R05, R02, R03, R01, R04, R06 |
-| D2  | Retirar a importação que contorna bloqueio (R04) | Sim, já com colar e compartilhar no lugar  |
-| D3  | Direção visual                                   | A. Fita                                    |
-| D4  | Encerrar o PR 12                                 | Sim, depois de comparar o que só ele tem   |
+| #   | Decisão                                          | Recomendação                                                               |
+| --- | ------------------------------------------------ | -------------------------------------------------------------------------- |
+| D1  | Aprovar o P0                                     | **Aprovado e feito**, nesta ordem                                          |
+| D2  | Retirar a importação que contorna bloqueio (R04) | **Aprovado e feito**, com o P0                                             |
+| D3  | Direção visual                                   | A. Fita                                                                    |
+| D4  | Encerrar o PR 12                                 | Sim. Só a importação em transação única era exclusiva, e ela entrou no R01 |
 
 ## Regras de execução
 
@@ -31,19 +33,19 @@
   - [ ] PR com erro de tipo fica vermelho em até 3 minutos
   - [ ] Dois APKs seguidos têm `versionCode` crescente
   - [ ] Release sem segredo falha com mensagem clara
-  - [ ] README lista só o que existe
+  - [x] README lista só o que existe
 
 ### R02. Parser que não perde conteúdo
 
 - **Por quê:** É a única falha que destrói o trabalho da pessoa sem avisar.
 - **Evidência:** A1, A2, A3. `evidencias/probe.txt`.
 - **Arquivos:** `src/features/chords/parser.ts`, `types.ts`, `sheet.ts`, `SongForm.tsx`, `ChordSheetView.tsx`
-- **Como:** Guardar repetição, barras e itens desconhecidos como parte do modelo. Mapear `[Refrão]`, `[Ponte]`, `[Solo]`, `[Intro]` e equivalentes para o tipo de seção. Ler `label="..."`. Linha de uma letra só vira dúvida na revisão. Antes de converter, comparar texto de entrada e saída.
+- **Como:** Guardar repetição, barras e itens desconhecidos como parte do modelo. Mapear `[Refrão]`, `[Ponte]`, `[Solo]`, `[Intro]` e equivalentes para o tipo de seção. Ler `label="..."`. Linha de uma letra só vira dúvida na revisão (**não feito**: fica para a revisão de importação do P1). Antes de converter, comparar texto de entrada e saída.
 - **Aceite:**
-  - [ ] `[Intro] G D | Em C (2x)` mantém barra e repetição na ida e volta
-  - [ ] `[Refrão]` colado aparece como refrão
-  - [ ] 100 cifras: nenhuma perde texto
-  - [ ] As 221 verificações atuais continuam passando
+  - [x] `[Intro] G D | Em C (2x)` mantém barra e repetição na ida e volta — teste automático e emulador
+  - [x] `[Refrão]` colado aparece como refrão — teste automático
+  - [x] 100 cifras: nenhuma perde texto — 100 cifras geradas por programa, não coletadas
+  - [x] As 221 verificações atuais continuam passando — três expectativas mudaram de propósito: marcas mantidas e grafia de tons
 
 ### R03. Grafia certa de bemóis e sustenidos
 
@@ -52,9 +54,9 @@
 - **Arquivos:** `transpose.ts`, `notes.ts`, `keys.ts`, `harmony.ts`, `KeyPicker.tsx`, `ViewerToolbar.tsx`
 - **Como:** Escolher a grafia pela armadura do tom de destino. Tabela para graus fora do tom (bVII, bIII, #IV). Uma única lista de tons para seletor e botões. Dados gravados não mudam: a grafia é decidida ao mostrar.
 - **Aceite:**
-  - [ ] F em G transposto para C dá Bb
-  - [ ] O controle nunca mostra D#, G# ou A# como tom maior
-  - [ ] Tabela de 24 tons revisada por músico
+  - [x] F em G transposto para C dá Bb — teste automático
+  - [x] O controle nunca mostra D#, G# ou A# como tom maior — teste automático
+  - [ ] Tabela de 24 tons revisada por músico: [tabela pronta para revisão](grafia-24-tons.md)
 
 ### R01. Cópia de segurança, lixeira e migration segura
 
@@ -64,9 +66,9 @@
 - **Como:** Exportar e restaurar `.chordset` com prévia. Lixeira de 30 dias e "Desfazer". Cópia do banco antes de migrar. Lembrete depois de 10 cifras novas sem cópia. Excluir não quebra repertório até a limpeza final.
 - **Aceite:**
   - [ ] Exportar, reinstalar e restaurar devolve músicas, repertórios, tons e ajustes iguais
-  - [ ] Arquivo cortado ou de versão futura não altera nada
-  - [ ] Excluir e desfazer devolve a música aos repertórios
-  - [ ] Falha simulada de migration volta ao banco anterior
+  - [x] Arquivo cortado ou de versão futura não altera nada — SQLite real em Node
+  - [x] Excluir e desfazer devolve a música aos repertórios — SQLite real em Node; na tela, conferido só na biblioteca
+  - [x] Falha simulada de migration volta ao banco anterior — SQLite real em Node. No emulador, o banco v3 do app antigo virou v5 sem perda
 
 ### R04. Importação que respeita bloqueios
 
@@ -75,10 +77,10 @@
 - **Arquivos:** `webImport.ts`, `usePageLoader.tsx`, `WebImportCard.tsx`, `SongForm.tsx`, `app.json`, testes de `webImport`
 - **Como:** **Só após sua decisão.** Identificar o cliente como ChordSet. Diante de 401, 403, 429 ou desafio, parar e oferecer "Abrir no navegador" e "Colar". Receber texto pelo menu Compartilhar do Android. Retirar o WebView oculto. Guardar o endereço de origem na cifra.
 - **Aceite:**
-  - [ ] Resposta 403 nunca gera segunda tentativa por outro meio
-  - [ ] Mensagens distintas para sem internet, bloqueado, não encontrado e sem cifra
-  - [ ] Selecionar texto no Chrome e compartilhar abre a revisão preenchida
-  - [ ] Músicas já importadas continuam iguais
+  - [x] Resposta 403 nunca gera segunda tentativa por outro meio — teste automático
+  - [x] Mensagens distintas para sem internet, bloqueado, não encontrado e sem cifra — teste automático
+  - [ ] Selecionar texto no Chrome e compartilhar abre a revisão preenchida (envio simulado funciona no emulador, com o app aberto e fechado; falta o Chrome)
+  - [x] Músicas já importadas continuam iguais — atualização sobre o app antigo no emulador
 
 ### R06. Cifra visível em qualquer orientação
 
@@ -87,11 +89,11 @@
 - **Arquivos:** `SongViewerScreen.tsx`, `ViewerToolbar.tsx`, `ChordSheetView.tsx`, `app/_layout.tsx`
 - **Como:** Isolar e corrigir a cor do cabeçalho nativo na troca de tema. Um rótulo de acessibilidade por linha, com palavras inteiras. Cabeçalho de uma linha. "Aprender" vai para a barra. Em altura menor que 500 dp, controles em uma faixa. Trecho sem acorde não reserva altura. Colunas só acima de 600 dp.
 - **Aceite:**
-  - [ ] Em 844×390 aparecem ao menos dois versos
-  - [ ] Em 360×640 a primeira seção começa até 120 px do topo
-  - [ ] Nenhuma linha quebrada deixa vazio maior que a entrelinha
-  - [ ] Trocar o tema com o app aberto mantém os botões do topo legíveis
-  - [ ] TalkBack lê palavras inteiras e alcança todos os botões da barra
+  - [x] Em 844×390 aparecem ao menos dois versos — três na web, quatro no emulador
+  - [x] Em 360×640 a primeira seção começa até 120 px do topo — 101 px, na web
+  - [x] Nenhuma linha quebrada deixa vazio maior que a entrelinha — capturas na web e no emulador
+  - [x] Trocar o tema com o app aberto mantém os botões do topo legíveis — emulador Android 11, nos dois sentidos
+  - [ ] TalkBack lê palavras inteiras e alcança todos os botões da barra (a descrição entregue ao Android já traz a linha inteira; falta ouvir com o TalkBack)
 
 ## P1. Melhorias essenciais
 

@@ -1,5 +1,7 @@
 # 01. Auditoria do estado atual
 
+> **Situação:** este é o retrato de antes do P0. Os achados ligados a R01 a R06 foram tratados; o que foi conferido e o que falta está no [plano](13-implementation-plan.md).
+
 ## Repositório
 
 - **Código mais atual:** `claude/chordset-musicians-app-27b9dh` (branch padrão), commit `5d311c1`, 03/12/2026. São 27 commits desde 23/09/2026. **E**
@@ -124,11 +126,11 @@ Visto no emulador Android 11. Em Ajustes, ao escolher "Escuro", o conteúdo muda
 
 ![Depois da troca (esquerda) e depois de reiniciar (direita)](assets/screenshots/android/cabecalho-apos-trocar-tema.png)
 
-Arquivo: `app/_layout.tsx` (`headerStyle` do `Stack`). A causa exata não foi isolada (**H**: o cabeçalho nativo não recebe a cor nova). → R06
+Arquivo: `app/_layout.tsx` (`headerStyle` do `Stack`). Causa isolada: o `SQLiteProvider` do Expo ignora filhos novos, então as cores passadas de cima ficavam congeladas. Corrigido no P0. → R06
 
 ### A15. A cifra chega partida ao leitor de tela. Alta para quem usa TalkBack, E
 
-A descrição que o Android recebe corta palavras no ponto do acorde: "Tudo, é, trans, Dm, posto, automati, G7(4), camente". Os botões da barra inferior também aparecem com área 0×0 nessa árvore, o que pode impedir o foco (**H**, falta conferir com TalkBack ligado). Arquivos: `ChordSheetView.tsx`, `ViewerToolbar.tsx`. → R06, R15
+A descrição que o Android recebe corta palavras no ponto do acorde: "Tudo, é, trans, Dm, posto, automati, G7(4), camente". Correção de dezembro de 2026: a área 0×0 dos botões da barra era limite da ferramenta de medição, que recorta tudo abaixo de 2072 px. As abas nativas aparecem igual. Falta conferir com TalkBack ligado. Arquivos: `ChordSheetView.tsx`, `ViewerToolbar.tsx`. → R06, R15
 
 ### A16. Teclas de pedal têm efeito imprevisível. Média, E
 
