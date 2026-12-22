@@ -13,6 +13,8 @@ Expo ships breaking changes every SDK. Check the installed version in `package.j
   - `chords/` transposition, ChordPro parser, chord simplification and diagram fingering search (pure TS, unit tested)
   - `tuner/` PCM → YIN → frequency → note → cents, instruments/alternate tunings (pure TS) and `useTuner` (expo-audio)
   - `rhythm/` strumming patterns, onset detection and timing grader (pure TS) and `useRhythmPractice` (expo-audio)
+  - `backup/` `.chordset` file format and merge, trash screen, undo bar
+- `modules/` — local native modules (Kotlin): `chord-photo` (OCR) and `shared-text` (Android share menu).
 - `src/database/` — expo-sqlite migrations (`PRAGMA user_version`) and row mappers.
   Screens never write SQL: use `useRepositories()`.
 - `src/components/`, `src/theme/`, `src/hooks/`, `src/services/`, `src/types/` — shared code.

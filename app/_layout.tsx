@@ -64,42 +64,47 @@ function ThemedApp() {
       <Suspense fallback={<LoadingView />}>
         <SQLiteProvider databaseName={DATABASE_NAME} onInit={initializeDatabase} useSuspense>
           <SharedTextReceiver />
-          <Stack
-            screenOptions={{
-              headerStyle: { backgroundColor: colors.background },
-              headerTintColor: colors.text,
-              headerShadowVisible: false,
-              headerTitleStyle: { fontWeight: '700' },
-              contentStyle: { backgroundColor: colors.background },
-            }}
-          >
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="song/[id]" options={{ title: '' }} />
-            <Stack.Screen name="song/new" options={{ title: 'Nova cifra', presentation: 'modal' }} />
-            <Stack.Screen name="song/edit" options={{ title: 'Editar cifra', presentation: 'modal' }} />
-            <Stack.Screen
-              name="song/add-to-repertoire"
-              options={{ title: 'Adicionar ao repertório', presentation: 'modal' }}
-            />
-            <Stack.Screen name="repertoire/[id]" options={{ title: '' }} />
-            <Stack.Screen
-              name="repertoire/new"
-              options={{ title: 'Novo repertório', presentation: 'modal' }}
-            />
-            <Stack.Screen
-              name="repertoire/edit"
-              options={{ title: 'Editar repertório', presentation: 'modal' }}
-            />
-            <Stack.Screen
-              name="repertoire/add-songs"
-              options={{ title: 'Adicionar músicas', presentation: 'modal' }}
-            />
-            <Stack.Screen name="repertoire/entry" options={{ title: 'Tom e capo', presentation: 'modal' }} />
-            <Stack.Screen name="trash" options={{ title: 'Lixeira' }} />
-            <Stack.Screen name="settings" options={{ title: 'Ajustes', presentation: 'modal' }} />
-          </Stack>
+          <AppStack />
         </SQLiteProvider>
       </Suspense>
     </ThemeProvider>
+  );
+}
+
+/**
+ * Reads the theme itself: SQLiteProvider is memoised and ignores new children, so
+ * colours passed from above would stay as they were when the app opened.
+ */
+function AppStack() {
+  const { colors } = useTheme();
+  return (
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: colors.background },
+        headerTintColor: colors.text,
+        headerShadowVisible: false,
+        headerTitleStyle: { fontWeight: '700' },
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="song/[id]" options={{ title: '' }} />
+      <Stack.Screen name="song/new" options={{ title: 'Nova cifra', presentation: 'modal' }} />
+      <Stack.Screen name="song/edit" options={{ title: 'Editar cifra', presentation: 'modal' }} />
+      <Stack.Screen
+        name="song/add-to-repertoire"
+        options={{ title: 'Adicionar ao repertório', presentation: 'modal' }}
+      />
+      <Stack.Screen name="repertoire/[id]" options={{ title: '' }} />
+      <Stack.Screen name="repertoire/new" options={{ title: 'Novo repertório', presentation: 'modal' }} />
+      <Stack.Screen name="repertoire/edit" options={{ title: 'Editar repertório', presentation: 'modal' }} />
+      <Stack.Screen
+        name="repertoire/add-songs"
+        options={{ title: 'Adicionar músicas', presentation: 'modal' }}
+      />
+      <Stack.Screen name="repertoire/entry" options={{ title: 'Tom e capo', presentation: 'modal' }} />
+      <Stack.Screen name="trash" options={{ title: 'Lixeira' }} />
+      <Stack.Screen name="settings" options={{ title: 'Ajustes', presentation: 'modal' }} />
+    </Stack>
   );
 }

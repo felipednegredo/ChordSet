@@ -1,11 +1,11 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
 import { AppText, Button, Chip, Icon, type IconName, IconButton, Stepper } from '../../../components';
 import { radius, spacing, TOUCH_TARGET, useTheme } from '../../../theme';
 import { CHORD_INSTRUMENTS, type ChordInstrumentId, MAX_CAPO } from '../../chords';
 import { FONT_SIZE_RANGE, SCROLL_SPEED_RANGE } from '../../settings/settings';
 
-export type ToolbarPanel = 'key' | 'capo' | 'font' | 'scroll' | 'rhythm' | 'view' | null;
+export type ToolbarPanel = 'key' | 'capo' | 'scroll' | 'rhythm' | 'view' | null;
 
 export interface ViewOptions {
   showChords: boolean;
@@ -16,7 +16,10 @@ export interface ViewOptions {
 }
 
 export interface ViewerToolbarProps {
+  /** Short screens (phone lying down): everything in a single strip. */
+  compact: boolean;
   onRead: () => void;
+  onLearn: () => void;
   panel: ToolbarPanel;
   onPanelChange: (panel: ToolbarPanel) => void;
   soundingKey: string;
@@ -45,10 +48,11 @@ interface ToolProps {
   label: string;
   value?: string;
   active?: boolean;
+  compact: boolean;
   onPress: () => void;
 }
 
-function Tool({ icon, label, value, active, onPress }: ToolProps) {
+function Tool({ icon, label, value, active, compact, onPress }: ToolProps) {
   const { colors } = useTheme();
   const color = active ? colors.accent : colors.text;
   return (
@@ -59,6 +63,7 @@ function Tool({ icon, label, value, active, onPress }: ToolProps) {
       accessibilityLabel={value ? `${label}: ${value}` : label}
       style={({ pressed }) => [
         styles.tool,
+        compact && styles.compactTool,
         { backgroundColor: active ? colors.accentMuted : 'transparent', opacity: pressed ? 0.6 : 1 },
       ]}
     >
@@ -83,7 +88,8 @@ function Tool({ icon, label, value, active, onPress }: ToolProps) {
 /** Bottom control bar: one row of tools, one expandable panel above it. */
 export function ViewerToolbar(props: ViewerToolbarProps) {
   const { colors } = useTheme();
-  const { panel, onPanelChange } = props;
+  const { height } = useWindowDimensions();
+  const { panel, onPanelChange, compact } = props;
   const togglePanel = (next: Exclude<ToolbarPanel, null>) => onPanelChange(panel === next ? null : next);
 
   const renderPanel = () => {
@@ -125,21 +131,6 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
             </AppText>
           </View>
         );
-      case 'font':
-        return (
-          <View style={styles.panelRow}>
-            <Stepper
-              label="Fonte"
-              value={`${props.fontSize}`}
-              onDecrement={() => props.onFontSizeChange(props.fontSize - FONT_SIZE_RANGE.step)}
-              onIncrement={() => props.onFontSizeChange(props.fontSize + FONT_SIZE_RANGE.step)}
-              decrementDisabled={props.fontSize <= FONT_SIZE_RANGE.min}
-              incrementDisabled={props.fontSize >= FONT_SIZE_RANGE.max}
-              decrementLabel="Diminuir fonte"
-              incrementLabel="Aumentar fonte"
-            />
-          </View>
-        );
       case 'scroll':
         return (
           <View style={styles.panelRow}>
@@ -168,7 +159,19 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
         const { view, onViewChange } = props;
         return (
           <View style={styles.viewPanel}>
-            <Button variant="secondary" label="Ler com controles ocultos" onPress={props.onRead} />
+            <View style={styles.panelRow}>
+              <Stepper
+                label="Letra"
+                value={`${props.fontSize}`}
+                onDecrement={() => props.onFontSizeChange(props.fontSize - FONT_SIZE_RANGE.step)}
+                onIncrement={() => props.onFontSizeChange(props.fontSize + FONT_SIZE_RANGE.step)}
+                decrementDisabled={props.fontSize <= FONT_SIZE_RANGE.min}
+                incrementDisabled={props.fontSize >= FONT_SIZE_RANGE.max}
+                decrementLabel="Diminuir letra"
+                incrementLabel="Aumentar letra"
+              />
+              <Button variant="secondary" label="Ocultar controles" onPress={props.onRead} />
+            </View>
             <View style={styles.panelRow}>
               <Chip
                 label="Acordes"
@@ -219,11 +222,29 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      {panel ? (
+      {panel && compact ? (
+        <View style={styles.compactPanel}>
+          <IconButton
+            icon="chevron-back"
+            onPress={() => onPanelChange(null)}
+            accessibilityLabel="Voltar aos controles"
+          />
+          <ScrollView
+            style={{ maxHeight: height * 0.45 }}
+            contentContainerStyle={styles.compactPanelContent}
+            keyboardShouldPersistTaps="handled"
+          >
+            {renderPanel()}
+          </ScrollView>
+        </View>
+      ) : panel ? (
         <View style={[styles.panel, { borderBottomColor: colors.border }]}>{renderPanel()}</View>
       ) : null}
-      <View style={styles.tools}>
+      <View
+        style={[styles.tools, compact && styles.compactTools, compact && panel !== null && styles.hidden]}
+      >
         <Tool
+          compact={compact}
           icon="swap-vertical"
           label="Tom"
           value={props.soundingKey}
@@ -231,31 +252,35 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
           onPress={() => togglePanel('key')}
         />
         <Tool
+          compact={compact}
           icon="git-commit-outline"
           label="Capo"
           value={props.capo === 0 ? '–' : `${props.capo}`}
           active={panel === 'capo'}
           onPress={() => togglePanel('capo')}
         />
-        <Tool icon="text" label="Fonte" active={panel === 'font'} onPress={() => togglePanel('font')} />
         <Tool
+          compact={compact}
           icon={props.hasRhythm ? 'pulse' : 'pulse-outline'}
           label="Ritmo"
           active={panel === 'rhythm'}
           onPress={() => togglePanel('rhythm')}
         />
         <Tool
+          compact={compact}
           icon={props.view.showChords ? 'options-outline' : 'eye-off-outline'}
           label={props.view.showChords ? 'Exibir' : 'Só letra'}
           active={panel === 'view' || !props.view.showChords}
           onPress={() => togglePanel('view')}
         />
         <Tool
+          compact={compact}
           icon={props.isScrolling ? 'pause-circle' : 'play-circle-outline'}
-          label="Rolagem"
+          label="Rolar"
           active={panel === 'scroll' || props.isScrolling}
           onPress={() => togglePanel('scroll')}
         />
+        <Tool compact={compact} icon="school-outline" label="Aprender" onPress={props.onLearn} />
       </View>
     </View>
   );
@@ -275,6 +300,11 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.lg,
   },
+  compactPanel: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm },
+  compactPanelContent: { flexGrow: 1, justifyContent: 'center', paddingVertical: spacing.xs },
+  compactTools: { paddingVertical: 0 },
+  compactTool: { flexDirection: 'row', minHeight: TOUCH_TARGET, gap: spacing.sm },
+  hidden: { display: 'none' },
   hint: { maxWidth: 140 },
   viewPanel: { gap: spacing.md },
   tools: { flexDirection: 'row', paddingHorizontal: spacing.xs, paddingVertical: spacing.xs },

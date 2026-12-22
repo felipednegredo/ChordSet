@@ -1,10 +1,11 @@
 import { memo, useMemo } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 import { fonts, radius, spacing, useTheme } from '../../../theme';
 import {
   type ChordSheet,
   chordText,
+  isAnnotation,
   lyricsOnly,
   type PositionedChord,
   type PositionedMark,
@@ -19,6 +20,9 @@ export interface ChordSheetViewProps {
   fontSize: number;
   showChords: boolean;
 }
+
+/** Below this, two columns leave room for only a few words each. */
+const MIN_COLUMNS_WIDTH = 600;
 
 const NBSP = ' ';
 
@@ -99,14 +103,21 @@ const SheetLineView = memo(function SheetLineView({ line, fontSize, showChords }
       }
       const words = toDisplayWords(line.segments);
       return (
-        <View style={styles.wrapRow}>
+        // One stop per line for screen readers: words are split at the chords only visually.
+        <View
+          style={styles.wrapRow}
+          accessible
+          accessibilityLabel={`${lyricsOnly(line.segments).replace(/\s+/g, ' ').trim()}. Acordes ${line.segments
+            .flatMap(({ chord }) => (chord === null || isAnnotation(chord) ? [] : [chord]))
+            .join(', ')}`}
+        >
           {words.map((word, wordIndex) => (
             <View key={wordIndex} style={styles.word}>
               {word.map((token, tokenIndex) => (
                 <View key={tokenIndex}>
-                  <Text style={[chordStyle, token.chord ? styles.chordGap : null]}>
-                    {token.chord === null ? NBSP : chordText(token.chord)}
-                  </Text>
+                  {token.chord === null ? null : (
+                    <Text style={[chordStyle, styles.chordGap]}>{chordText(token.chord)}</Text>
+                  )}
                   <Text style={lyricStyle}>{preserveSpaces(token.text) || NBSP}</Text>
                 </View>
               ))}
@@ -146,6 +157,7 @@ export const ChordSheetView = memo(function ChordSheetView({
   fontSize,
   showChords,
 }: ChordSheetViewProps) {
+  const { width } = useWindowDimensions();
   const pages = useMemo(() => {
     const result: SheetSection[][][] = [[[]]];
     for (const section of sheet.sections) {
@@ -159,9 +171,9 @@ export const ChordSheetView = memo(function ChordSheetView({
   return (
     <View style={styles.sheet}>
       {pages.map((page, i) => (
-        <View key={i} style={styles.page}>
+        <View key={i} style={[styles.page, width >= MIN_COLUMNS_WIDTH && styles.sideBySide]}>
           {page.map((column, j) => (
-            <View key={j} style={styles.column}>
+            <View key={j} style={[styles.column, width >= MIN_COLUMNS_WIDTH && styles.shared]}>
               {column.map((section, k) => (
                 <SectionView key={k} section={section} fontSize={fontSize} showChords={showChords} />
               ))}
@@ -175,11 +187,13 @@ export const ChordSheetView = memo(function ChordSheetView({
 
 const styles = StyleSheet.create({
   sheet: { gap: spacing.xs },
-  page: { flexDirection: 'row', gap: spacing.md },
-  column: { flex: 1, minWidth: 0, gap: spacing.xs },
+  page: { gap: spacing.xs },
+  sideBySide: { flexDirection: 'row', gap: spacing.md },
+  column: { gap: spacing.xs },
+  shared: { flex: 1, minWidth: 0 },
   section: { marginBottom: spacing.sm, borderRadius: radius.sm },
-  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-start', marginBottom: spacing.xxs },
-  word: { flexDirection: 'row' },
+  wrapRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: spacing.xxs },
+  word: { flexDirection: 'row', alignItems: 'flex-end' },
   chordGap: { paddingRight: 6 },
   label: { fontWeight: '800', letterSpacing: 1.2, marginTop: spacing.sm, marginBottom: spacing.xs },
   comment: {
