@@ -101,7 +101,9 @@ src/
   theme/                      # cores (claro/escuro), tokens, ThemeProvider
   types/                      # modelos de domínio e contratos dos repositories
 plugins/withAndroidReleaseSigning.js   # config plugin: assinatura release opcional via env
-.github/workflows/android-build.yml    # CI: checks + APK
+plugins/withAndroidVersionCode.js      # config plugin: versionCode vindo da CI
+.github/workflows/ci.yml               # verificações em PR e na branch padrão
+.github/workflows/android-build.yml    # APK
 eas.json                               # perfis development / preview / production
 ```
 
@@ -132,7 +134,7 @@ Para alterar o schema, **adicione** uma nova migration em `src/database/migratio
 2. Abra **Actions → Android Build → Run workflow** (método `gradle`, tipo `release`).
 3. Ao terminar, baixe o APK em **Artifacts → `chordset-android-apk`** no final da página da execução.
 
-O workflow também roda em todo push na `main` e em tags `v*` (nas tags o APK também é anexado à _Release_ do GitHub).
+O workflow também roda em tags `v*`: o APK é anexado à _Release_ do GitHub e **exige a sua keystore** (veja Secrets). Sem ela, a execução para com um aviso.
 
 ### Opção 2 — Gradle local (sem EAS)
 
@@ -175,17 +177,17 @@ base64 -w0 chordset-upload.keystore > keystore.base64.txt   # conteúdo do secre
 
 Guarde a keystore e as senhas fora do repositório (`*.keystore`/`*.jks` estão no `.gitignore`).
 
-Antes de publicar, atualize `expo.version` e `expo.android.versionCode` no `app.json` (ou use `autoIncrement` no EAS) e troque o pacote `com.chordset.app` se necessário.
+Antes de publicar, atualize `expo.version` no `app.json`. O `versionCode` cresce sozinho no GitHub Actions (número da execução × 100 + tentativa) e no EAS (`autoIncrement`). Escolha **um** dos dois caminhos para a Play Store: as numerações são independentes.
 
 ## GitHub Actions
 
-Arquivo: `.github/workflows/android-build.yml`
+`ci.yml` faz as verificações rápidas. `android-build.yml` gera o APK e reaproveita as mesmas verificações.
 
-| Gatilho                      | O que acontece                                                             |
-| ---------------------------- | -------------------------------------------------------------------------- |
-| `workflow_dispatch` (manual) | escolha `method` (`gradle`/`eas`), `build_type` (`release`/`debug`) e ABIs |
-| push na `main`               | checks + APK release via Gradle                                            |
-| tag `v*`                     | checks + APK release + anexo na GitHub Release                             |
+| Gatilho                              | O que acontece                                                                                  |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| pull request e push na branch padrão | `ci.yml`: verificações                                                                          |
+| `workflow_dispatch` (manual)         | `android-build.yml`: escolha `method` (`gradle`/`eas`), `build_type` (`release`/`debug`) e ABIs |
+| tag `v*`                             | `android-build.yml`: verificações + APK assinado com a sua chave + anexo na GitHub Release      |
 
 Jobs:
 
@@ -199,13 +201,13 @@ Jobs:
 
 Configure em **GitHub → Settings → Secrets and variables → Actions → New repository secret**. Nunca coloque tokens no código.
 
-| Secret                      | Obrigatório?           | Uso                                                                         |
-| --------------------------- | ---------------------- | --------------------------------------------------------------------------- |
-| `EXPO_TOKEN`                | só para `method = eas` | Token de acesso da Expo (expo.dev → Account settings → Access tokens)       |
-| `ANDROID_KEYSTORE_BASE64`   | opcional               | Keystore de upload em base64; sem ele o APK é assinado com a chave de debug |
-| `ANDROID_KEYSTORE_PASSWORD` | com a keystore         | Senha da keystore                                                           |
-| `ANDROID_KEY_ALIAS`         | com a keystore         | Alias da chave (ex.: `chordset`)                                            |
-| `ANDROID_KEY_PASSWORD`      | com a keystore         | Senha da chave                                                              |
+| Secret                      | Obrigatório?           | Uso                                                                                |
+| --------------------------- | ---------------------- | ---------------------------------------------------------------------------------- |
+| `EXPO_TOKEN`                | só para `method = eas` | Token de acesso da Expo (expo.dev → Account settings → Access tokens)              |
+| `ANDROID_KEYSTORE_BASE64`   | só para tags `v*`      | Keystore de upload em base64; sem ele o APK manual é assinado com a chave de debug |
+| `ANDROID_KEYSTORE_PASSWORD` | com a keystore         | Senha da keystore                                                                  |
+| `ANDROID_KEY_ALIAS`         | com a keystore         | Alias da chave (ex.: `chordset`)                                                   |
+| `ANDROID_KEY_PASSWORD`      | com a keystore         | Senha da chave                                                                     |
 
 Não há variáveis de ambiente necessárias para rodar o app: não existe backend nesta versão.
 
