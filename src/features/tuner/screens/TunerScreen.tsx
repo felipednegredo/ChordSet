@@ -1,15 +1,15 @@
 import * as Haptics from 'expo-haptics';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, ScrollView, StyleSheet, View } from 'react-native';
+import { useFocusEffect, useRouter } from 'expo-router';
+import { type PropsWithChildren, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Linking, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { AppText, Button, Chip, Screen, ScreenHeader, SegmentedControl, Stepper } from '../../../components';
-import { radius, spacing, useTheme } from '../../../theme';
+import { AppText, Button, Chip, Screen, ScreenHeader } from '../../../components';
+import { fonts, spacing, useTheme } from '../../../theme';
 import type { AppSettings } from '../../settings/settings';
 import { useSettings } from '../../settings/SettingsProvider';
 import { TunerGauge } from '../components/TunerGauge';
 import { StringSelector } from '../components/StringSelector';
-import { frequencyToNote, MAX_A4, MIN_A4, tuningStatus } from '../frequency';
+import { frequencyToNote, tuningStatus } from '../frequency';
 import {
   DEFAULT_TUNING,
   getInstrument,
@@ -25,8 +25,13 @@ type TunerMode = 'chromatic' | 'instrument';
 /** Chromatic mode listens to everything from a low bass B to the top of a cavaquinho. */
 const CHROMATIC_RANGE = { minFrequency: 27, maxFrequency: 1400 };
 
+/** Below this the note shrinks, so the start button shows without scrolling. */
+const SHORT_SCREEN = 720;
+
 export function TunerScreen() {
+  const router = useRouter();
   const { colors } = useTheme();
+  const short = useWindowDimensions().height < SHORT_SCREEN;
   const { settings, updateSettings } = useSettings();
   const a4 = settings.a4Reference;
   const [mode, setMode] = useState<TunerMode>('instrument');
@@ -93,116 +98,104 @@ export function TunerScreen() {
         ? colors.flat
         : status === 'sharp'
           ? colors.sharp
-          : colors.textSubtle;
+          : colors.text;
   const statusText =
     status === 'in-tune'
       ? 'Afinado'
       : status === 'flat'
-        ? 'Abaixo — aperte a corda'
+        ? 'Baixa. Aperte a corda'
         : status === 'sharp'
-          ? 'Acima — afrouxe a corda'
+          ? 'Alta. Solte a corda'
           : tuner.isListening
-            ? 'Toque uma nota…'
+            ? 'Toque uma nota'
             : 'Afinador desligado';
 
   return (
     <Screen>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={[styles.content, short && styles.shortContent]}>
         <ScreenHeader
-          eyebrow={`Ferramentas · A4 = ${a4} Hz`}
           title="Afinador"
-          subtitle="Encontre a afinação certa, corda por corda."
+          actions={
+            <Button
+              label={`A4 = ${a4} Hz`}
+              variant="ghost"
+              onPress={() => router.push('/settings')}
+              style={styles.reference}
+            />
+          }
         />
 
-        <SegmentedControl<TunerMode>
-          options={[
-            { value: 'instrument', label: 'Instrumento' },
-            { value: 'chromatic', label: 'Cromático' },
-          ]}
-          value={mode}
-          onChange={setMode}
-        />
-
-        {mode === 'instrument' ? (
-          <View style={styles.pickers}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.chips}
-            >
-              {INSTRUMENTS.map((item) => (
+        <View style={styles.pickers}>
+          <ChipRow>
+            {INSTRUMENTS.map((item) => (
+              <Chip
+                key={item.id}
+                label={item.name}
+                selected={mode === 'instrument' && item.id === instrument.id}
+                onPress={() => {
+                  setMode('instrument');
+                  if (item.id !== instrument.id)
+                    changeTuning({ tunerInstrument: item.id, tunerTuning: DEFAULT_TUNING });
+                }}
+              />
+            ))}
+            <Chip
+              label="Cromático"
+              selected={mode === 'chromatic'}
+              onPress={() => setMode('chromatic')}
+              accessibilityLabel="Cromático, qualquer nota"
+            />
+          </ChipRow>
+          {mode === 'instrument' && instrument.tunings.length > 1 ? (
+            <ChipRow>
+              {instrument.tunings.map((item) => (
                 <Chip
                   key={item.id}
                   label={item.name}
-                  selected={item.id === instrument.id}
-                  onPress={() => changeTuning({ tunerInstrument: item.id, tunerTuning: DEFAULT_TUNING })}
+                  selected={item.id === tuning.id}
+                  onPress={() => changeTuning({ tunerTuning: item.id })}
+                  accessibilityLabel={`Afinação ${item.name}`}
                 />
               ))}
-            </ScrollView>
-            {instrument.tunings.length > 1 ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.chips}
-              >
-                {instrument.tunings.map((item) => (
-                  <Chip
-                    key={item.id}
-                    label={item.name}
-                    selected={item.id === tuning.id}
-                    onPress={() => changeTuning({ tunerTuning: item.id })}
-                    accessibilityLabel={`Afinação ${item.name}`}
-                  />
-                ))}
-              </ScrollView>
-            ) : null}
-          </View>
-        ) : null}
-
-        <View
-          style={[styles.instrumentCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
-        >
-          <View style={styles.display}>
-            <View style={styles.noteRow}>
-              <AppText style={[styles.note, { color: reading ? statusColor : colors.textSubtle }]}>
-                {reading?.label ?? '–'}
-              </AppText>
-              {reading ? (
-                <AppText variant="title" color="textMuted" style={styles.octave}>
-                  {reading.octave}
-                </AppText>
-              ) : null}
-            </View>
-            <AppText variant="heading" accessibilityLiveRegion="polite" style={{ color: statusColor }}>
-              {statusText}
-            </AppText>
-            <View style={styles.metrics}>
-              <Metric
-                label="Frequência"
-                value={tuner.frequency ? `${tuner.frequency.toFixed(1)} Hz` : '— Hz'}
-              />
-              <Metric
-                label="Diferença"
-                value={
-                  reading ? `${reading.cents > 0 ? '+' : ''}${Math.round(reading.cents)} cents` : '— cents'
-                }
-              />
-              <Metric label="Alvo" value={reading ? `${reading.target.toFixed(1)} Hz` : '— Hz'} />
-            </View>
-          </View>
-          <TunerGauge cents={reading?.cents ?? null} status={status} />
-          <LevelBar level={tuner.level} active={tuner.isListening} />
+            </ChipRow>
+          ) : null}
         </View>
 
-        {mode === 'instrument' ? (
-          <StringSelector
-            strings={tuning.strings}
-            mode={stringMode}
-            onModeChange={setStringMode}
-            activeString={reading?.stringId ?? null}
-            inTune={status === 'in-tune'}
-          />
-        ) : null}
+        <View style={styles.display}>
+          <View style={styles.noteRow}>
+            <AppText
+              style={[
+                styles.note,
+                short && styles.shortNote,
+                { color: reading ? statusColor : colors.control },
+              ]}
+            >
+              {reading?.label ?? '–'}
+            </AppText>
+            {reading ? (
+              <AppText variant="title" color="textMuted" style={styles.octave}>
+                {reading.octave}
+              </AppText>
+            ) : null}
+          </View>
+          <AppText
+            variant="title"
+            align="center"
+            accessibilityLiveRegion="polite"
+            style={{ color: statusColor }}
+          >
+            {statusText}
+          </AppText>
+          <AppText color="textMuted" align="center" style={styles.tabular}>
+            {reading && tuner.frequency
+              ? `${reading.cents > 0 ? '+' : ''}${Math.round(reading.cents)} cents, ${tuner.frequency.toFixed(1)} de ${reading.target.toFixed(1)} Hz`
+              : tuner.isListening
+                ? 'Uma corda de cada vez'
+                : 'O som não é gravado nem enviado'}
+          </AppText>
+        </View>
+        <TunerGauge cents={reading?.cents ?? null} status={status} />
+        <LevelBar level={tuner.level} active={tuner.isListening} />
 
         {tuner.status === 'denied' ? (
           <View style={styles.notice}>
@@ -226,33 +219,31 @@ export function TunerScreen() {
           onPress={tuner.isListening ? tuner.stop : tuner.start}
         />
 
-        <View style={styles.reference}>
-          <Stepper
-            label="Referência A4"
-            value={`${a4} Hz`}
-            onDecrement={() => updateSettings({ a4Reference: a4 - 1 })}
-            onIncrement={() => updateSettings({ a4Reference: a4 + 1 })}
-            decrementDisabled={a4 <= MIN_A4}
-            incrementDisabled={a4 >= MAX_A4}
-            decrementLabel="Diminuir referência"
-            incrementLabel="Aumentar referência"
+        {mode === 'instrument' ? (
+          <StringSelector
+            strings={tuning.strings}
+            mode={stringMode}
+            onModeChange={setStringMode}
+            activeString={reading?.stringId ?? null}
+            inTune={status === 'in-tune'}
           />
-        </View>
+        ) : null}
       </ScrollView>
     </Screen>
   );
 }
 
-function Metric({ label, value }: { label: string; value: string }) {
+/** Choices that scroll sideways up to the edge of the screen. */
+function ChipRow({ children }: PropsWithChildren) {
   return (
-    <View style={styles.metric}>
-      <AppText variant="label" color="textMuted">
-        {label}
-      </AppText>
-      <AppText variant="bodyStrong" style={styles.tabular}>
-        {value}
-      </AppText>
-    </View>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.bleed}
+      contentContainerStyle={styles.chips}
+    >
+      {children}
+    </ScrollView>
   );
 }
 
@@ -261,35 +252,26 @@ function LevelBar({ level, active }: { level: number; active: boolean }) {
   // RMS of a guitar note is usually < 0.3; scale so normal playing fills most of the bar.
   const width = active ? Math.min(100, Math.sqrt(level) * 180) : 0;
   return (
-    <View
-      style={[styles.level, { backgroundColor: colors.surfaceAlt }]}
-      accessibilityLabel="Nível do microfone"
-    >
-      <View style={[styles.levelFill, { width: `${width}%`, backgroundColor: colors.accent }]} />
+    <View style={[styles.level, { backgroundColor: colors.raised }]} accessibilityLabel="Nível do microfone">
+      <View style={[styles.levelFill, { width: `${width}%`, backgroundColor: colors.control }]} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxxl },
-  instrumentCard: { borderWidth: 1, borderRadius: radius.xl, padding: spacing.md, gap: spacing.md },
-  display: { alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.md },
+  content: { padding: spacing.lg, paddingTop: spacing.md, gap: spacing.lg, paddingBottom: spacing.xxl },
+  shortContent: { gap: spacing.md },
+  reference: { paddingHorizontal: spacing.sm },
+  display: { alignItems: 'center', gap: spacing.xxs },
   noteRow: { flexDirection: 'row', alignItems: 'flex-end' },
-  note: { fontSize: 112, lineHeight: 120, fontWeight: '800', includeFontPadding: false },
-  octave: { marginBottom: 18, marginLeft: spacing.xs },
-  metrics: {
-    flexDirection: 'row',
-    gap: spacing.xl,
-    marginTop: spacing.sm,
-    flexWrap: 'wrap',
-    justifyContent: 'center',
-  },
-  metric: { alignItems: 'center', gap: spacing.xxs, minWidth: 90 },
+  note: { fontFamily: fonts.condensed, fontSize: 132, lineHeight: 140 },
+  shortNote: { fontSize: 72, lineHeight: 78 },
+  octave: { marginBottom: 22, marginLeft: spacing.xs },
   tabular: { fontVariant: ['tabular-nums'] },
-  level: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  level: { height: 6, overflow: 'hidden' },
   levelFill: { height: '100%' },
   notice: { gap: spacing.md, alignItems: 'center' },
-  reference: { alignItems: 'center' },
   pickers: { gap: spacing.sm },
-  chips: { gap: spacing.sm },
+  bleed: { marginHorizontal: -spacing.lg },
+  chips: { gap: spacing.sm, paddingHorizontal: spacing.lg },
 });

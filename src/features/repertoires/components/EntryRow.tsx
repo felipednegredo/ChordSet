@@ -6,6 +6,7 @@ import { spacing, useTheme } from '../../../theme';
 import type { RepertoireEntry } from '../../../types';
 import { displayKey } from '../../chords';
 import { KeyBadge } from '../../songs/components/KeyBadge';
+import { SongTape } from '../../songs/components/SongTape';
 
 export interface EntryRowProps {
   entry: RepertoireEntry;
@@ -32,61 +33,64 @@ export const EntryRow = memo(function EntryRow({
   const key = displayKey(entry.key ?? entry.song.currentKey, entry.song.originalKey);
   const capo = entry.capo ?? entry.song.capo;
   const overridden = entry.key !== null || entry.capo !== null;
+  const detail = [overridden && 'Tom só deste repertório', entry.song.artist].filter(Boolean).join(', ');
 
   return (
-    <View style={[styles.row, { borderBottomColor: colors.border }]}>
+    <View style={[styles.row, { borderBottomColor: colors.line }]}>
       <Pressable
         onPress={() => (editing ? onOptions(entry) : onOpen(entry))}
         accessibilityRole="button"
         accessibilityLabel={`${index + 1}. ${entry.song.title}, tom ${key}`}
         accessibilityHint={editing ? 'Ajustar tom e capo' : 'Abrir cifra'}
-        style={({ pressed }) => [styles.main, { opacity: pressed ? 0.6 : 1 }]}
+        style={({ pressed }) => [styles.main, pressed && { backgroundColor: colors.raised }]}
       >
-        <AppText variant="title" color="textSubtle" style={styles.number}>
+        <AppText color="textMuted" style={styles.number}>
           {index + 1}
         </AppText>
+        <KeyBadge musicalKey={key} capo={capo} />
         <View style={styles.text}>
-          <AppText variant="heading" numberOfLines={1}>
+          <AppText variant="bodyStrong" numberOfLines={2}>
             {entry.song.title}
           </AppText>
-          <AppText color="textMuted" numberOfLines={1}>
-            {entry.song.artist || '—'}
-            {overridden ? '  ·  ajustado p/ este repertório' : ''}
-          </AppText>
+          {detail && !editing ? (
+            <AppText variant="caption" color="textMuted" numberOfLines={1}>
+              {detail}
+            </AppText>
+          ) : null}
+          {editing ? null : <SongTape content={entry.song.content} />}
         </View>
       </Pressable>
       {editing ? (
         <View style={styles.actions}>
           <IconButton
             icon="arrow-up"
-            variant="filled"
+            style={styles.action}
             disabled={index === 0}
             onPress={() => onMove(index, -1)}
-            accessibilityLabel="Mover para cima"
+            accessibilityLabel={`Mover ${entry.song.title} para cima`}
           />
           <IconButton
             icon="arrow-down"
-            variant="filled"
+            style={styles.action}
             disabled={index === total - 1}
             onPress={() => onMove(index, 1)}
-            accessibilityLabel="Mover para baixo"
+            accessibilityLabel={`Mover ${entry.song.title} para baixo`}
           />
           <IconButton
             icon="trash-outline"
             color={colors.danger}
+            style={styles.action}
             onPress={() => onRemove(entry)}
-            accessibilityLabel="Remover do repertório"
+            accessibilityLabel={`Remover ${entry.song.title} do repertório`}
           />
         </View>
       ) : (
-        <Pressable
+        <IconButton
+          icon="options-outline"
+          color={colors.textMuted}
           onPress={() => onOptions(entry)}
-          accessibilityRole="button"
-          accessibilityLabel={`Ajustar tom e capo, tom ${key}`}
-          hitSlop={8}
-        >
-          <KeyBadge musicalKey={key} capo={capo} highlighted={overridden} />
-        </Pressable>
+          accessibilityLabel={`Ajustar tom e capo de ${entry.song.title}`}
+        />
       )}
     </View>
   );
@@ -96,20 +100,19 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    paddingRight: spacing.lg,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingRight: spacing.xs,
+    borderBottomWidth: 1,
   },
   main: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
     paddingVertical: spacing.md,
     paddingLeft: spacing.lg,
     minHeight: 76,
   },
-  number: { width: 36, textAlign: 'center' },
+  number: { width: 28 },
   text: { flex: 1, gap: spacing.xxs },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  actions: { flexDirection: 'row', alignItems: 'center' },
+  action: { minWidth: 48 },
 });

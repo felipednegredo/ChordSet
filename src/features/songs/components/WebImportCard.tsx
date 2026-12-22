@@ -3,7 +3,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, TextField } from '../../../components';
 import { logError, toUserMessage } from '../../../services/errors';
-import { radius, spacing, useTheme } from '../../../theme';
+import { spacing } from '../../../theme';
 import {
   type ImportedSong,
   ImportError,
@@ -26,7 +26,6 @@ const CAN_BRING_TEXT = new Set<ImportFailure>(['blocked', 'no-sheet', 'server'])
  * it offers the browser and a place to paste the text.
  */
 export function WebImportCard({ initialUrl = '', onImported }: WebImportCardProps) {
-  const { colors } = useTheme();
   const [url, setUrl] = useState(initialUrl);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<{ message: string; reason?: ImportFailure } | null>(null);
@@ -62,9 +61,9 @@ export function WebImportCard({ initialUrl = '', onImported }: WebImportCardProp
   const canBringText = !!address && !!error?.reason && CAN_BRING_TEXT.has(error.reason);
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+    <View style={styles.group}>
       <TextField
-        label="Importar de um site"
+        label="Endereço da página"
         value={url}
         onChangeText={(text) => {
           setUrl(text);
@@ -72,7 +71,7 @@ export function WebImportCard({ initialUrl = '', onImported }: WebImportCardProp
         }}
         error={error?.message}
         placeholder="https://www.exemplo.com/artista/musica"
-        hint="Cole o link da página da música. A cifra fica salva no aparelho e funciona offline."
+        hint="A cifra fica salva no aparelho. Só para uso pessoal: respeite os termos do site."
         autoCapitalize="none"
         autoCorrect={false}
         keyboardType="url"
@@ -102,12 +101,14 @@ export function WebImportCard({ initialUrl = '', onImported }: WebImportCardProp
         />
       )}
       {pasted === null ? (
-        <Button
-          label="Colar texto da cifra"
-          icon="clipboard-outline"
-          variant={canBringText ? 'secondary' : 'ghost'}
-          onPress={() => setPasted('')}
-        />
+        canBringText ? (
+          <Button
+            label="Colar texto da cifra"
+            icon="clipboard-outline"
+            variant="secondary"
+            onPress={() => setPasted('')}
+          />
+        ) : null
       ) : (
         <>
           <TextField
@@ -124,13 +125,10 @@ export function WebImportCard({ initialUrl = '', onImported }: WebImportCardProp
           <Button label="Revisar cifra" icon="checkmark" onPress={review} disabled={!pasted.trim()} />
         </>
       )}
-      <AppText variant="caption" color="textSubtle">
-        Só para uso pessoal. Respeite os termos do site de origem.
-      </AppText>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { gap: spacing.md, padding: spacing.lg, borderRadius: radius.lg, borderWidth: 1 },
+  group: { gap: spacing.md },
 });

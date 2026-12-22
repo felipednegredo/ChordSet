@@ -18,7 +18,7 @@ import { insertSong } from '../songs/songRepository';
 const ENTRY_SELECT = `
   SELECT rs.id AS entry_id, rs.repertoire_id, rs.song_id, rs.position,
          rs.key AS entry_key, rs.capo AS entry_capo,
-         s.id, s.title, s.artist, s.original_key, s.current_key, s.capo, s.favorite, s.created_at, s.updated_at
+         s.id, s.title, s.artist, s.original_key, s.current_key, s.capo, s.content, s.favorite, s.created_at, s.updated_at
   FROM repertoire_songs rs
   JOIN songs s ON s.id = rs.song_id AND s.deleted_at IS NULL`;
 

@@ -3,13 +3,14 @@ import { type ColorValue, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '../../src/components';
-import { radius, useTheme } from '../../src/theme';
+import { fonts, useTheme } from '../../src/theme';
 
 function tabIcon(name: IconName, focusedName: IconName) {
   function TabIcon({ color, focused }: { color: ColorValue; focused: boolean }) {
     const { colors } = useTheme();
     return (
-      <View style={[styles.icon, focused && { backgroundColor: colors.accentMuted }]}>
+      <View style={styles.icon}>
+        {focused ? <View style={[styles.marker, { backgroundColor: colors.tape }]} /> : null}
         <Icon name={focused ? focusedName : name} size={24} color={color} />
       </View>
     );
@@ -25,15 +26,15 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.accent,
+        tabBarActiveTintColor: colors.text,
         tabBarInactiveTintColor: colors.textMuted,
         tabBarStyle: {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
-          height: 72 + insets.bottom,
-          paddingTop: 8,
+          backgroundColor: colors.background,
+          borderTopColor: colors.line,
+          height: 68 + insets.bottom,
         },
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '700' },
+        tabBarLabelStyle: { fontFamily: fonts.textBold, fontWeight: 'normal', fontSize: 13 },
+        tabBarIconStyle: styles.icon,
         sceneStyle: { backgroundColor: colors.background },
       }}
     >
@@ -54,5 +55,6 @@ export default function TabsLayout() {
 }
 
 const styles = StyleSheet.create({
-  icon: { width: 58, height: 32, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 72, height: 36, alignItems: 'center', justifyContent: 'flex-end' },
+  marker: { position: 'absolute', top: -5, left: 0, right: 0, height: 3 },
 });

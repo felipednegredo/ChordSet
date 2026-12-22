@@ -3,8 +3,9 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { displayKey } from '../../chords';
 import { KeyBadge } from './KeyBadge';
-import { AppText, Icon, IconButton } from '../../../components';
-import { radius, spacing, useTheme } from '../../../theme';
+import { SongTape } from './SongTape';
+import { AppText, IconButton } from '../../../components';
+import { spacing, useTheme } from '../../../theme';
 import type { SongSummary } from '../../../types';
 
 export interface SongListItemProps {
@@ -19,17 +20,16 @@ export const SongListItem = memo(function SongListItem({
   onToggleFavorite,
 }: SongListItemProps) {
   const { colors } = useTheme();
+  const key = displayKey(song.currentKey, song.originalKey);
   return (
-    <View style={[styles.row, { borderColor: colors.border, backgroundColor: colors.surface }]}>
+    <View style={[styles.row, { borderColor: colors.line }]}>
       <Pressable
         onPress={() => onPress(song)}
         accessibilityRole="button"
-        accessibilityLabel={`${song.title}${song.artist ? `, ${song.artist}` : ''}, tom ${displayKey(song.currentKey, song.originalKey)}`}
-        style={({ pressed }) => [styles.main, { opacity: pressed ? 0.6 : 1 }]}
+        accessibilityLabel={`${song.title}${song.artist ? `, ${song.artist}` : ''}, tom ${key}${song.capo ? `, capo ${song.capo}` : ''}`}
+        style={({ pressed }) => [styles.main, pressed && { backgroundColor: colors.raised }]}
       >
-        <View style={[styles.artwork, { backgroundColor: colors.accentMuted }]}>
-          <Icon name="musical-notes-outline" size={22} color={colors.accent} />
-        </View>
+        <KeyBadge musicalKey={key} capo={song.capo} />
         <View style={styles.text}>
           <AppText variant="bodyStrong" numberOfLines={2}>
             {song.title}
@@ -39,12 +39,12 @@ export const SongListItem = memo(function SongListItem({
               {song.artist}
             </AppText>
           ) : null}
+          <SongTape content={song.content} />
         </View>
-        <KeyBadge musicalKey={displayKey(song.currentKey, song.originalKey)} capo={song.capo} />
       </Pressable>
       <IconButton
         icon={song.favorite ? 'star' : 'star-outline'}
-        color={song.favorite ? colors.accent : colors.textSubtle}
+        color={song.favorite ? colors.chord : colors.textMuted}
         onPress={() => onToggleFavorite(song)}
         accessibilityLabel={`${song.favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}: ${song.title}`}
       />
@@ -53,28 +53,14 @@ export const SongListItem = memo(function SongListItem({
 });
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingRight: spacing.xs,
-    borderWidth: 1,
-    borderRadius: radius.lg,
-  },
+  row: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, paddingRight: spacing.xs },
   main: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
     paddingVertical: spacing.md,
-    paddingLeft: spacing.md,
-    minHeight: 72,
+    paddingLeft: spacing.lg,
+    minHeight: 76,
   },
-  artwork: {
-    width: 40,
-    height: 40,
-    borderRadius: radius.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  text: { flex: 1, gap: spacing.xs },
+  text: { flex: 1, gap: spacing.xxs },
 });

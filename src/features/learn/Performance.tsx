@@ -7,7 +7,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, View } from 'react-native';
 import { AppText, Button } from '../../components';
-import { useTheme } from '../../theme';
+import { radius, useTheme } from '../../theme';
 import { getFingerings, type ChordInstrumentId } from '../chords';
 import { ChordDiagram } from '../songs/components/ChordDiagram';
 import { StreamClock } from '../rhythm/streamClock';
@@ -186,8 +186,8 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
     : 0;
   return (
     <View style={{ gap: 16 }}>
-      <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}>
-        <View style={{ height: 8, width: `${progress * 100}%`, backgroundColor: colors.accent }} />
+      <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.raised, overflow: 'hidden' }}>
+        <View style={{ height: 8, width: `${progress * 100}%`, backgroundColor: colors.tape }} />
       </View>
       <AppText variant="label">
         Passo {current + 1} de {targets.length}
@@ -200,22 +200,24 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
               key={index}
               style={{
                 padding: 10,
-                borderRadius: 8,
-                backgroundColor: active ? colors.accent : colors.surfaceAlt,
+                borderRadius: radius.control,
+                backgroundColor: active ? colors.tape : colors.raised,
               }}
             >
-              <AppText variant="bodyStrong" style={{ color: active ? colors.onAccent : colors.text }}>
+              <AppText variant="bodyStrong" style={{ color: active ? colors.onTape : colors.text }}>
                 {item.label}
               </AppText>
             </View>
           );
         })}
       </View>
-      <View style={{ padding: 16, gap: 12, backgroundColor: colors.surface, borderRadius: 16 }}>
-        <AppText variant="label" color="accent">
+      <View style={{ padding: 16, gap: 12, backgroundColor: colors.surface, borderRadius: radius.control }}>
+        <AppText variant="label" color="textMuted">
           Toque agora
         </AppText>
-        <AppText variant="display">{target.label}</AppText>
+        <AppText variant="display" color="chord">
+          {target.label}
+        </AppText>
         {target.lyric ? <AppText variant="heading">{target.lyric}</AppText> : null}
         {fingering && (
           <View style={{ alignItems: 'center' }}>
@@ -230,8 +232,8 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
         )}
       </View>
       {timing && pulse !== null && (
-        <View style={{ padding: 16, gap: 10, backgroundColor: colors.surface, borderRadius: 16 }}>
-          <AppText variant="title" color="accent">
+        <View style={{ padding: 16, gap: 10, backgroundColor: colors.surface, borderRadius: radius.control }}>
+          <AppText variant="title" color="chord">
             {pulse < 0 ? `Prepare-se · ${-pulse}` : `${bpm} BPM · Pulso ${pulse + 1}`}
           </AppText>
           <View style={{ flexDirection: 'row', gap: 8 }}>
@@ -242,7 +244,7 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
                   flex: 1,
                   height: 14,
                   borderRadius: 7,
-                  backgroundColor: ((pulse % 4) + 4) % 4 === index ? colors.accent : colors.surfaceAlt,
+                  backgroundColor: ((pulse % 4) + 4) % 4 === index ? colors.chord : colors.raised,
                 }}
               />
             ))}
@@ -251,10 +253,8 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
             {timing[current].gap} pulsos até a próxima entrada ·{' '}
             {Math.max(0, ((1 - stepProgress) * timing[current].gap * beat) / 1000).toFixed(1)} s
           </AppText>
-          <View
-            style={{ height: 8, borderRadius: 4, backgroundColor: colors.surfaceAlt, overflow: 'hidden' }}
-          >
-            <View style={{ height: 8, width: `${stepProgress * 100}%`, backgroundColor: colors.accent }} />
+          <View style={{ height: 8, borderRadius: 4, backgroundColor: colors.raised, overflow: 'hidden' }}>
+            <View style={{ height: 8, width: `${stepProgress * 100}%`, backgroundColor: colors.chord }} />
           </View>
           {timing[current].hold !== undefined && (
             <AppText color="textMuted">Sustentar por {timing[current].hold} pulsos</AppText>
@@ -263,7 +263,7 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
       )}
       <AppText color="textMuted">{message}</AppText>
       {feedback && (
-        <View style={{ gap: 4, padding: 12, borderRadius: 12, backgroundColor: colors.surface }}>
+        <View style={{ gap: 4, padding: 12, borderRadius: radius.control, backgroundColor: colors.surface }}>
           <AppText variant="bodyStrong" color={feedback.correct ? 'success' : 'danger'}>
             {feedback.label} · {feedback.correct ? 'Reconhecido' : 'Rever posição'}
           </AppText>

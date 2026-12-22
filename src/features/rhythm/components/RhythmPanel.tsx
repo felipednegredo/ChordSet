@@ -87,7 +87,7 @@ export function RhythmPanel({ rhythm, tempo, onChange }: RhythmPanelProps) {
     repeats > 1 ? (running ? `vez ${round} de ${repeats}` : `repetir ${repeats}x`) : null,
   ]
     .filter(Boolean)
-    .join(' · ');
+    .join(', ');
 
   const { stats, lastJudgement } = practice;
   const drift =
@@ -106,8 +106,8 @@ export function RhythmPanel({ rhythm, tempo, onChange }: RhythmPanelProps) {
           {summary}
         </AppText>
         {practice.countIn > 0 ? (
-          <AppText variant="bodyStrong" color="accent" accessibilityLiveRegion="polite">
-            Prepare-se… {practice.countIn}
+          <AppText variant="bodyStrong" color="chord" accessibilityLiveRegion="polite">
+            Prepare-se: {practice.countIn}
           </AppText>
         ) : null}
       </View>
@@ -122,7 +122,7 @@ export function RhythmPanel({ rhythm, tempo, onChange }: RhythmPanelProps) {
       <View style={styles.controls}>
         <IconButton
           icon={practice.isRunning && practice.mode === 'guide' ? 'stop' : 'play'}
-          variant={practice.isRunning && practice.mode === 'guide' ? 'filled' : 'accent'}
+          variant={practice.isRunning && practice.mode === 'guide' ? 'outlined' : 'primary'}
           onPress={() =>
             practice.isRunning && practice.mode === 'guide' ? practice.stop() : practice.start('guide')
           }
@@ -142,7 +142,7 @@ export function RhythmPanel({ rhythm, tempo, onChange }: RhythmPanelProps) {
         />
         <IconButton
           icon={listening ? 'mic-off' : 'mic'}
-          variant={listening ? 'accent' : 'filled'}
+          variant={listening ? 'primary' : 'outlined'}
           onPress={() => (listening ? practice.stop() : practice.start('mic'))}
           accessibilityLabel={listening ? 'Parar prática com microfone' : 'Praticar com o microfone'}
         />
@@ -155,14 +155,14 @@ export function RhythmPanel({ rhythm, tempo, onChange }: RhythmPanelProps) {
           </AppText>
           {stats && stats.accuracy !== null ? (
             <AppText variant="caption" color="textMuted">
-              Precisão {Math.round(stats.accuracy * 100)}% · {stats.hits}/{stats.strokes} no tempo
-              {stats.misses > 0 ? ` · ${stats.misses} faltando` : ''}
-              {stats.extras > 0 ? ` · ${stats.extras} na pausa` : ''}
-              {drift ? ` · ${drift}` : ''}
+              Precisão {Math.round(stats.accuracy * 100)}%, {stats.hits}/{stats.strokes} no tempo
+              {stats.misses > 0 ? `, ${stats.misses} faltando` : ''}
+              {stats.extras > 0 ? `, ${stats.extras} na pausa` : ''}
+              {drift ? `, ${drift}` : ''}
             </AppText>
           ) : null}
-          <AppText variant="caption" color="textSubtle" align="center">
-            O microfone confere o tempo de cada batida; a direção da seta fica por sua conta.
+          <AppText variant="caption" color="textMuted" align="center">
+            O microfone confere o tempo de cada batida. A direção da seta fica por sua conta.
           </AppText>
         </View>
       ) : null}
@@ -182,9 +182,9 @@ export function RhythmPanel({ rhythm, tempo, onChange }: RhythmPanelProps) {
       ) : null}
 
       {!practice.isRunning ? presets : null}
-      <View style={[styles.legend, { borderTopColor: colors.border }]}>
-        <AppText variant="caption" color="textSubtle">
-          ↓ baixo · ↑ cima · ✕ abafado · • pausa
+      <View style={[styles.legend, { borderTopColor: colors.line }]}>
+        <AppText variant="caption" color="textMuted">
+          Setas: direção da batida. X: abafado. Ponto: pausa.
         </AppText>
       </View>
     </View>

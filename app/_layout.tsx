@@ -6,10 +6,12 @@ import {
   type Theme,
   ThemeProvider,
 } from 'expo-router';
+import { useFonts } from 'expo-font';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { Suspense, useEffect, useMemo } from 'react';
+import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ErrorState, LoadingView } from '../src/components';
@@ -17,7 +19,7 @@ import { DATABASE_NAME } from '../src/database/constants';
 import { initializeDatabase } from '../src/database/migrate';
 import { SharedTextReceiver } from '../src/features/songs/components/SharedTextReceiver';
 import { SettingsProvider } from '../src/features/settings/SettingsProvider';
-import { AppThemeProvider, useTheme } from '../src/theme';
+import { AppThemeProvider, fontAssets, fonts, useTheme } from '../src/theme';
 
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return <ErrorState message={error.message} onRetry={retry} />;
@@ -37,6 +39,7 @@ export default function RootLayout() {
 
 function ThemedApp() {
   const { colors, scheme } = useTheme();
+  const [fontsLoaded, fontsError] = useFonts(fontAssets);
 
   const navigationTheme = useMemo<Theme>(() => {
     const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
@@ -44,12 +47,12 @@ function ThemedApp() {
       ...base,
       colors: {
         ...base.colors,
-        primary: colors.accent,
+        primary: colors.text,
         background: colors.background,
         card: colors.background,
         text: colors.text,
-        border: colors.border,
-        notification: colors.accent,
+        border: colors.line,
+        notification: colors.chord,
       },
     };
   }, [colors, scheme]);
@@ -57,6 +60,9 @@ function ThemedApp() {
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.background).catch(() => undefined);
   }, [colors.background]);
+
+  // The fonts come with the app, so this lasts a moment. On error the system font does the job.
+  if (!fontsLoaded && !fontsError) return <View style={{ flex: 1, backgroundColor: colors.background }} />;
 
   return (
     <ThemeProvider value={navigationTheme}>
@@ -83,7 +89,7 @@ function AppStack() {
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
         headerShadowVisible: false,
-        headerTitleStyle: { fontWeight: '700' },
+        headerTitleStyle: { fontFamily: fonts.condensed, fontWeight: 'normal', fontSize: 22 },
         contentStyle: { backgroundColor: colors.background },
       }}
     >

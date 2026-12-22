@@ -25,8 +25,8 @@ export function StringSelector({ strings, mode, onModeChange, activeString, inTu
           selected={mode === 'auto'}
           onPress={() => onModeChange('auto')}
         />
-        <AppText variant="caption" color="textMuted">
-          {mode === 'auto' ? 'Detecta a corda tocada' : 'Toque na corda de novo para voltar ao automático'}
+        <AppText variant="caption" color="textMuted" style={styles.hint}>
+          {mode === 'auto' ? 'Detecta a corda tocada' : 'Toque de novo na corda para voltar'}
         </AppText>
       </View>
       <View style={styles.strings}>
@@ -36,10 +36,10 @@ export function StringSelector({ strings, mode, onModeChange, activeString, inTu
           const borderColor = active
             ? inTune
               ? colors.success
-              : colors.accent
+              : colors.text
             : selected
-              ? colors.accent
-              : colors.border;
+              ? colors.tape
+              : colors.control;
           return (
             <Pressable
               key={string.id}
@@ -52,17 +52,18 @@ export function StringSelector({ strings, mode, onModeChange, activeString, inTu
                 {
                   borderColor,
                   borderWidth: active || selected ? 2 : 1,
-                  backgroundColor: selected ? colors.accentMuted : colors.surface,
-                  opacity: pressed ? 0.7 : 1,
+                  backgroundColor: selected ? colors.tape : pressed ? colors.raised : 'transparent',
                 },
               ]}
             >
-              <AppText variant="title" style={{ color: active && inTune ? colors.success : colors.text }}>
+              <AppText
+                variant="title"
+                style={{ color: selected ? colors.onTape : active && inTune ? colors.success : colors.text }}
+              >
                 {string.name}
               </AppText>
-              <AppText variant="caption" color="textMuted">
-                {string.name}
-                {string.octave} · {string.number}ª
+              <AppText variant="caption" color={selected ? 'onTape' : 'textMuted'}>
+                {string.number}ª
               </AppText>
             </Pressable>
           );
@@ -75,11 +76,12 @@ export function StringSelector({ strings, mode, onModeChange, activeString, inTu
 const styles = StyleSheet.create({
   wrapper: { gap: spacing.md, width: '100%' },
   header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, flexWrap: 'wrap' },
+  hint: { flex: 1 },
   strings: { flexDirection: 'row', gap: spacing.sm },
   string: {
     flex: 1,
     minHeight: 72,
-    borderRadius: radius.md,
+    borderRadius: radius.control,
     alignItems: 'center',
     justifyContent: 'center',
     gap: 2,

@@ -20,7 +20,7 @@ export function BackupReminder() {
   if (count < REMINDER_SONGS) return null;
 
   return (
-    <View style={[styles.box, { backgroundColor: colors.accentMuted }]}>
+    <View style={[styles.box, { backgroundColor: colors.surface }]}>
       <AppText variant="bodyStrong">{count} cifras novas sem cópia de segurança</AppText>
       <View style={styles.actions}>
         <Button label="Salvar cópia" onPress={() => router.push('/settings')} />
@@ -38,6 +38,6 @@ export function BackupReminder() {
 }
 
 const styles = StyleSheet.create({
-  box: { borderRadius: radius.md, padding: spacing.md, gap: spacing.sm },
+  box: { borderRadius: radius.control, padding: spacing.md, gap: spacing.sm },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

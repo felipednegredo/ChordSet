@@ -24,7 +24,7 @@ export function TunerGauge({ cents, status }: TunerGaugeProps) {
         ? colors.flat
         : status === 'sharp'
           ? colors.sharp
-          : colors.textSubtle;
+          : colors.control;
   const zoneWidth = ((IN_TUNE_CENTS * 2) / (RANGE * 2)) * 100;
 
   return (
@@ -32,7 +32,7 @@ export function TunerGauge({ cents, status }: TunerGaugeProps) {
       style={styles.wrapper}
       accessibilityLabel={cents === null ? 'Sem sinal' : `${Math.round(cents)} cents`}
     >
-      <View style={[styles.track, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+      <View style={[styles.track, { backgroundColor: colors.surface }]}>
         <View
           style={[
             styles.zone,
@@ -52,7 +52,7 @@ export function TunerGauge({ cents, status }: TunerGaugeProps) {
               {
                 left: `${((tick + RANGE) / (RANGE * 2)) * 100}%`,
                 height: tick === 0 ? '70%' : tick % 20 === 0 ? '40%' : '25%',
-                backgroundColor: tick === 0 ? colors.text : colors.textSubtle,
+                backgroundColor: tick === 0 ? colors.text : colors.control,
               },
             ]}
           />
@@ -62,14 +62,14 @@ export function TunerGauge({ cents, status }: TunerGaugeProps) {
         ) : null}
       </View>
       <View style={styles.labels}>
-        <AppText variant="caption" style={{ color: colors.flat }}>
-          ♭ abaixo
+        <AppText variant="label" style={{ color: colors.flat }}>
+          Baixa
         </AppText>
-        <AppText variant="caption" style={{ color: colors.success }}>
-          afinado
+        <AppText variant="label" style={{ color: colors.success }}>
+          Afinada
         </AppText>
-        <AppText variant="caption" style={{ color: colors.sharp }}>
-          acima ♯
+        <AppText variant="label" style={{ color: colors.sharp }}>
+          Alta
         </AppText>
       </View>
     </View>
@@ -79,9 +79,8 @@ export function TunerGauge({ cents, status }: TunerGaugeProps) {
 const styles = StyleSheet.create({
   wrapper: { width: '100%', gap: spacing.sm },
   track: {
-    height: 72,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    height: 84,
+    borderRadius: radius.control,
     overflow: 'hidden',
     justifyContent: 'center',
   },

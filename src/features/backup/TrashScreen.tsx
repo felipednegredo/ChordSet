@@ -57,7 +57,7 @@ export function TrashScreen() {
   }
 
   const renderItem = (item: DeletedItem, detail: string, actions: TrashActions) => (
-    <View key={item.id} style={[styles.item, { borderColor: colors.border }]}>
+    <View key={item.id} style={[styles.item, { borderColor: colors.line }]}>
       <AppText variant="bodyStrong">{item.name}</AppText>
       <AppText variant="caption" color="textMuted">
         {[detail, daysLeft(item, now)].filter(Boolean).join(', ')}
@@ -107,6 +107,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     paddingBottom: spacing.xxxl,
   },
-  item: { gap: spacing.xs, paddingBottom: spacing.md, borderBottomWidth: StyleSheet.hairlineWidth },
+  item: { gap: spacing.xs, paddingBottom: spacing.md, borderBottomWidth: 1 },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
 });

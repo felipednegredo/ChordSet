@@ -93,6 +93,19 @@ export function RepertoireDetailScreen() {
     [mutate, reload, repertoires],
   );
 
+  const share = useCallback(async () => {
+    if (!data?.repertoire) return;
+    setSharing(true);
+    try {
+      const message = await exportRepertoire(data.repertoire, data.entries, songs);
+      await Share.share({ message, title: data.repertoire.name });
+    } catch (err) {
+      Alert.alert('Não foi possível compartilhar', toUserMessage(err));
+    } finally {
+      setSharing(false);
+    }
+  }, [data, songs]);
+
   const headerRight = useCallback(
     () => (
       <View style={styles.headerActions}>
@@ -103,6 +116,14 @@ export function RepertoireDetailScreen() {
             onPress={() => setEditing((value) => !value)}
           />
         ) : null}
+        {entries.length > 0 ? (
+          <IconButton
+            icon="share-social-outline"
+            onPress={share}
+            disabled={sharing}
+            accessibilityLabel="Compartilhar cópia"
+          />
+        ) : null}
         <IconButton
           icon="create-outline"
           onPress={() => router.push({ pathname: '/repertoire/edit', params: { id } })}
@@ -110,7 +131,7 @@ export function RepertoireDetailScreen() {
         />
       </View>
     ),
-    [editing, entries.length, id, router],
+    [editing, entries.length, id, router, share, sharing],
   );
 
   if (loading && !data) return <LoadingView />;
@@ -130,18 +151,6 @@ export function RepertoireDetailScreen() {
   const addSongs = () =>
     router.push({ pathname: '/repertoire/add-songs', params: { repertoireId: repertoire.id } });
 
-  const share = async () => {
-    setSharing(true);
-    try {
-      const message = await exportRepertoire(repertoire, entries, songs);
-      await Share.share({ message, title: repertoire.name });
-    } catch (error) {
-      Alert.alert('Não foi possível compartilhar', toUserMessage(error));
-    } finally {
-      setSharing(false);
-    }
-  };
-
   return (
     <SafeAreaView edges={['bottom']} style={[styles.flex, { backgroundColor: colors.background }]}>
       <Stack.Screen options={{ title: '', headerRight }} />
@@ -159,7 +168,7 @@ export function RepertoireDetailScreen() {
                 `${entries.length} ${entries.length === 1 ? 'música' : 'músicas'}`,
               ]
                 .filter(Boolean)
-                .join('  ·  ')}
+                .join(', ')}
             </AppText>
             {entries.length > 0 && !editing ? (
               <Button
@@ -169,13 +178,6 @@ export function RepertoireDetailScreen() {
                 style={styles.play}
               />
             ) : null}
-            <Button
-              label="Compartilhar cópia"
-              icon="share-social-outline"
-              variant="secondary"
-              loading={sharing}
-              onPress={share}
-            />
             {editing ? (
               <AppText variant="caption" color="textMuted">
                 Use as setas para mudar a ordem. Toque na música para ajustar tom e capo.
@@ -199,13 +201,17 @@ export function RepertoireDetailScreen() {
           <EmptyState
             icon="musical-notes-outline"
             title="Repertório vazio"
-            message="Adicione músicas da sua biblioteca."
+            message="Escolha as músicas da biblioteca na ordem em que vai tocar."
+            actionLabel="Adicionar músicas"
+            onAction={addSongs}
           />
         }
         ListFooterComponent={
-          <View style={styles.footer}>
-            <Button label="Adicionar músicas" icon="add" variant="secondary" onPress={addSongs} />
-          </View>
+          entries.length > 0 ? (
+            <View style={styles.footer}>
+              <Button label="Adicionar músicas" icon="add" variant="secondary" onPress={addSongs} />
+            </View>
+          ) : null
         }
       />
     </SafeAreaView>

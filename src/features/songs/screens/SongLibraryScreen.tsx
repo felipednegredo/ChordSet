@@ -7,7 +7,6 @@ import {
   Chip,
   EmptyState,
   ErrorState,
-  Fab,
   IconButton,
   LoadingView,
   Screen,
@@ -81,7 +80,7 @@ export function SongLibraryScreen() {
       return (
         <EmptyState
           icon="star-outline"
-          title="Sem favoritas ainda"
+          title="Nenhuma favorita ainda"
           message="Toque na estrela de uma música para encontrá-la rápido aqui."
         />
       );
@@ -100,15 +99,22 @@ export function SongLibraryScreen() {
     <Screen>
       <View style={styles.header}>
         <ScreenHeader
-          eyebrow="ChordSet · Biblioteca"
-          title="Minhas cifras"
-          subtitle="Suas músicas, prontas para tocar."
+          title="Cifras"
           actions={
-            <IconButton
-              icon="settings-outline"
-              onPress={() => router.push('/settings')}
-              accessibilityLabel="Ajustes"
-            />
+            <>
+              <IconButton
+                icon="settings-outline"
+                onPress={() => router.push('/settings')}
+                accessibilityLabel="Ajustes"
+              />
+              <IconButton
+                icon="add"
+                variant="primary"
+                size={28}
+                onPress={() => router.push('/song/new')}
+                accessibilityLabel="Nova cifra"
+              />
+            </>
           }
         />
         <BackupReminder />
@@ -134,14 +140,12 @@ export function SongLibraryScreen() {
           />
         ) : null}
         {data ? (
-          <AppText variant="label" color="textMuted">
-            {favoritesOnly ? 'Favoritas' : query.trim() ? 'Resultados' : 'Biblioteca'} · {data.length}{' '}
-            {data.length === 1 ? 'cifra' : 'cifras'}
+          <AppText variant="caption" color="textMuted" accessibilityLiveRegion="polite">
+            {data.length} {data.length === 1 ? 'cifra' : 'cifras'}
           </AppText>
         ) : null}
       </View>
 
-      {/* Above the list: the floating button would cover it at the bottom. */}
       <UndoDeleteBar actions={songs} onRestored={reload} />
       {loading && !data ? (
         <LoadingView />
@@ -157,12 +161,9 @@ export function SongLibraryScreen() {
           ListEmptyComponent={renderEmpty}
           contentContainerStyle={[styles.list, (data ?? []).length === 0 && styles.emptyList]}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
         />
       )}
-
-      {data && (data.length > 0 || !!text || favoritesOnly) ? (
-        <Fab icon="add" label="Nova cifra" onPress={() => router.push('/song/new')} />
-      ) : null}
     </Screen>
   );
 }
@@ -170,11 +171,11 @@ export function SongLibraryScreen() {
 const styles = StyleSheet.create({
   header: {
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xl,
+    paddingTop: spacing.md,
     paddingBottom: spacing.sm,
     gap: spacing.md,
   },
   filters: { flexDirection: 'row', gap: spacing.sm },
-  list: { paddingHorizontal: spacing.lg, gap: spacing.sm, paddingBottom: 120 },
+  list: { paddingBottom: spacing.xxl },
   emptyList: { flexGrow: 1 },
 });

@@ -1,6 +1,6 @@
 # 13. Plano de implementação
 
-**P0 aprovado e implementado em dezembro de 2026. P1 em diante espera aprovação.** Cada ficha é um ou mais PRs pequenos, com `npm run validate` verde.
+**P0 aprovado e implementado em dezembro de 2026. R14 e parte do R07 implementados em seguida, a pedido. O restante do P1 em diante espera aprovação.** Cada ficha é um ou mais PRs pequenos, com `npm run validate` verde.
 
 Caixa marcada = verificada, com o meio indicado. Caixa vazia no P0 = ainda falta conferir.
 
@@ -10,7 +10,7 @@ Caixa marcada = verificada, com o meio indicado. Caixa vazia no P0 = ainda falta
 | --- | ------------------------------------------------ | -------------------------------------------------------------------------- |
 | D1  | Aprovar o P0                                     | **Aprovado e feito**, nesta ordem                                          |
 | D2  | Retirar a importação que contorna bloqueio (R04) | **Aprovado e feito**, com o P0                                             |
-| D3  | Direção visual                                   | A. Fita                                                                    |
+| D3  | Direção visual                                   | **Aprovado e feito** (R14 e fita do R07), sem o tema de palco              |
 | D4  | Encerrar o PR 12                                 | Sim. Só a importação em transação única era exclusiva, e ela entrou no R01 |
 
 ## Regras de execução
@@ -104,9 +104,9 @@ Caixa marcada = verificada, com o meio indicado. Caixa vazia no P0 = ainda falta
 - **Arquivos:** `src/theme/*`, `src/components/*`, estilos soltos em `LearnPanel.tsx`, `Performance.tsx`, `RepertoireListScreen.tsx`
 - **Como:** Primeiro tokens com nomes antigos apontando para os novos. Depois componentes, um PR por grupo. Por fim remover os antigos. Fontes estáticas com licença.
 - **Aceite:**
-  - [ ] Teste automático de contraste passa nos três temas
-  - [ ] Nenhuma cor literal em `src/features`
-  - [ ] Âmbar só em acorde, tom, pulso e favorito
+  - [ ] Teste automático de contraste passa nos três temas (feito em escuro e claro; o tema de palco vem com o R08)
+  - [x] Nenhuma cor literal em `src/features` (busca no código)
+  - [x] Âmbar só em acorde, tom, pulso, favorito e contorno da parte atual na fita (busca no código)
 
 ### R16. Testes de tela, banco e fluxo
 
@@ -125,8 +125,8 @@ Caixa marcada = verificada, com o meio indicado. Caixa vazia no P0 = ainda falta
 - **Arquivos:** `ChordSheetView.tsx`, `ViewerToolbar.tsx`, `useSongViewer.ts`, `useAutoScroll.ts`, novos `SongTape`, `BottomSheet`
 - **Como:** Quatro PRs: layout de acordes, fita, folha de acorde e de tom, barra que muda ao rolar. Velocidade pela duração, guardada por música, em %.
 - **Aceite:**
-  - [ ] Um toque leva a qualquer seção
-  - [ ] Acordes nunca se sobrepõem (teste de propriedade)
+  - [x] Um toque leva a qualquer seção (navegador; falta conferir em aparelho)
+  - [x] Acordes nunca se sobrepõem (teste de propriedade)
   - [ ] Tocar um acorde mostra o diagrama em até 100 ms
   - [ ] Fechar e abrir retoma a mesma posição
 

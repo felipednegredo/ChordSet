@@ -8,7 +8,7 @@ import {
   TextField,
   EmptyState,
   ErrorState,
-  Fab,
+  IconButton,
   LoadingView,
   Screen,
   ScreenHeader,
@@ -24,7 +24,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { getSharedText } from '../../songs/sharedText';
 import { parseSharedRepertoire } from '../sharing';
 import type { RepertoireSummary } from '../../../types';
-import { RepertoireCard } from '../components/RepertoireCard';
+import { RepertoireRow } from '../components/RepertoireRow';
 
 export function RepertoireListScreen() {
   const router = useRouter();
@@ -114,27 +114,33 @@ export function RepertoireListScreen() {
       </Modal>
       <View style={styles.header}>
         <ScreenHeader
-          eyebrow="ChordSet · Organização"
           title="Repertórios"
-          subtitle="Organize suas músicas para ensaios e apresentações."
-        />
-        <Button
-          label="Receber repertório"
-          icon="download-outline"
-          variant="secondary"
-          onPress={() => setImportOpen(true)}
+          actions={
+            <>
+              <IconButton
+                icon="download-outline"
+                onPress={() => setImportOpen(true)}
+                accessibilityLabel="Receber repertório"
+              />
+              <IconButton
+                icon="add"
+                variant="primary"
+                size={28}
+                onPress={() => router.push('/repertoire/new')}
+                accessibilityLabel="Novo repertório"
+              />
+            </>
+          }
         />
         {data?.length || search ? (
           <SearchField value={search} onChangeText={setSearch} placeholder="Buscar repertório por nome" />
         ) : null}
-        {results ? (
-          <AppText variant="label" color="textMuted">
-            {query ? 'Resultados' : 'Suas listas'} · {results.length}{' '}
-            {results.length === 1 ? 'repertório' : 'repertórios'}
+        {results?.length ? (
+          <AppText variant="caption" color="textMuted" accessibilityLiveRegion="polite">
+            {results.length} {results.length === 1 ? 'repertório' : 'repertórios'}
           </AppText>
         ) : null}
       </View>
-      {/* Above the list: the floating button would cover it at the bottom. */}
       <UndoDeleteBar actions={repertoires} onRestored={reload} />
       {loading && !data ? (
         <LoadingView />
@@ -145,8 +151,7 @@ export function RepertoireListScreen() {
           data={results ?? []}
           keyboardShouldPersistTaps="handled"
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <RepertoireCard repertoire={item} onPress={open} />}
-          ItemSeparatorComponent={() => <View style={styles.separator} />}
+          renderItem={({ item }) => <RepertoireRow repertoire={item} onPress={open} />}
           contentContainerStyle={[styles.list, (results ?? []).length === 0 && styles.emptyList]}
           ListEmptyComponent={
             query ? (
@@ -169,9 +174,6 @@ export function RepertoireListScreen() {
           }
         />
       )}
-      {data?.length ? (
-        <Fab icon="add" label="Novo repertório" onPress={() => router.push('/repertoire/new')} />
-      ) : null}
     </Screen>
   );
 }
@@ -180,10 +182,9 @@ const styles = StyleSheet.create({
   header: {
     gap: spacing.md,
     paddingHorizontal: spacing.lg,
-    paddingTop: spacing.xl,
-    paddingBottom: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.sm,
   },
-  list: { paddingHorizontal: spacing.lg, paddingBottom: 120 },
+  list: { paddingBottom: spacing.xxl },
   emptyList: { flexGrow: 1 },
-  separator: { height: spacing.md },
 });

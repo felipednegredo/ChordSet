@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Modal, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppText, Button, Chip, SegmentedControl, Stepper, TextField } from '../../components';
-import { useTheme } from '../../theme';
+import { AppText, Button, Chip, IconButton, SegmentedControl, Stepper, TextField } from '../../components';
+import { radius, spacing, useTheme } from '../../theme';
 import type { ChordSheet } from '../chords';
 import { useSettings } from '../settings/SettingsProvider';
 import {
@@ -73,21 +73,21 @@ function Summary({
           : 'Sem pontuação'}
       </AppText>
       <AppText>
-        {hits} de {usable.length} passos reconhecidos · {rows.length - usable.length} inconclusivos
+        {hits} de {usable.length} passos reconhecidos, {rows.length - usable.length} inconclusivos
       </AppText>
       {timingScore !== null && (
         <AppText>
-          Entradas no pulso · {onTime} de {usable.length} ({timingScore}%)
+          Entradas no pulso: {onTime} de {usable.length} ({timingScore}%)
         </AppText>
       )}
-      {holdScore !== null && <AppText>Sustentação no tempo · {holdScore}%</AppText>}
+      {holdScore !== null && <AppText>Sustentação no tempo: {holdScore}%</AppText>}
       {intervals.length > 0 && (
         <AppText>
           {accurate} de {intervals.length} intervalos no tempo · {Math.round((60000 * pulses) / elapsed)} BPM
           (alvo {run.bpm})
         </AppText>
       )}
-      {clarity.length > 0 && <AppText>Clareza estimada das notas · {clearScore}% de periodicidade</AppText>}
+      {clarity.length > 0 && <AppText>Clareza estimada das notas: {clearScore}% de periodicidade</AppText>}
       <Button label="Repetir trecho" onPress={() => replay(run)} />
       {rows.length > 1 && (
         <Button
@@ -125,7 +125,7 @@ function Summary({
           )}
           {row.offset !== null && (
             <AppText>
-              Entrada · {seconds(Math.abs(row.offset))} {row.offset >= 0 ? 'após' : 'antes do'} pulso
+              Entrada {seconds(Math.abs(row.offset))} {row.offset >= 0 ? 'após' : 'antes do'} pulso
             </AppText>
           )}
           {row.holdError !== null && (
@@ -223,12 +223,20 @@ export function LearnPanel({
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: 20, gap: 16, width: '100%', maxWidth: 620, alignSelf: 'center' }}
+          contentContainerStyle={{
+            padding: spacing.lg,
+            gap: spacing.lg,
+            width: '100%',
+            maxWidth: 620,
+            alignSelf: 'center',
+          }}
         >
-          <Button label="Voltar à cifra" variant="ghost" onPress={onClose} />
-          <AppText variant="label" color="accent">
-            Aprender · {title}
-          </AppText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md }}>
+            <AppText variant="heading" numberOfLines={1} accessibilityRole="header" style={{ flex: 1 }}>
+              Aprender {title}
+            </AppText>
+            <IconButton icon="close" onPress={onClose} accessibilityLabel="Voltar à cifra" />
+          </View>
           {run ? (
             takes ? (
               <Summary run={run} takes={takes} replay={replay} back={back} />
@@ -315,17 +323,24 @@ export function LearnPanel({
                   onIncrement={() => setShape(shape + 1)}
                 />
               )}
-              <View style={{ gap: 8, backgroundColor: colors.surface, padding: 12, borderRadius: 12 }}>
-                <AppText variant="label" color="accent">
-                  Sequência do treino
-                </AppText>
+              <View
+                style={{
+                  gap: 8,
+                  backgroundColor: colors.surface,
+                  padding: spacing.md,
+                  borderRadius: radius.control,
+                }}
+              >
+                <AppText variant="label">Sequência do treino</AppText>
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                   {targets.slice(0, 32).map((target, index) => (
                     <View
                       key={index}
-                      style={{ backgroundColor: colors.surfaceAlt, padding: 8, borderRadius: 8 }}
+                      style={{ backgroundColor: colors.raised, paddingHorizontal: 10, paddingVertical: 6 }}
                     >
-                      <AppText variant="bodyStrong">{target.label}</AppText>
+                      <AppText variant="heading" color="chord">
+                        {target.label}
+                      </AppText>
                     </View>
                   ))}
                 </View>
@@ -368,7 +383,7 @@ export function LearnPanel({
                     onIncrement={() => adjustBpm(5)}
                   />
                   <Button
-                    label="Toque no ritmo · Tap BPM"
+                    label="Bater o andamento"
                     variant="secondary"
                     onPress={tapTempo}
                     disabled={marking}
@@ -410,7 +425,7 @@ export function LearnPanel({
                       <Button
                         label={
                           taps.length < targets.length
-                            ? `Marcar entrada · ${targets[taps.length].label}`
+                            ? `Marcar entrada: ${targets[taps.length].label}`
                             : 'Marcar fim do trecho'
                         }
                         onPress={tap}

@@ -86,18 +86,18 @@ export function NewSongScreen() {
   return (
     <SongForm
       key={draft.version}
-      allowPhotoImport
+      isNew
+      startWithLink={!!shared.link && draft.version === 0}
+      linkImport={<WebImportCard initialUrl={shared.link} onImported={applyImport} />}
       initialValue={draft.value}
       submitLabel="Salvar cifra"
       onSubmit={create}
       header={
         shared.value.content ? (
           <AppText color="textMuted" accessibilityRole="header">
-            Texto recebido. Dê um título, confira o tom e a cifra abaixo e salve.
+            Texto recebido. Confira a cifra, o título e o tom e salve.
           </AppText>
-        ) : (
-          <WebImportCard initialUrl={shared.link} onImported={applyImport} />
-        )
+        ) : undefined
       }
     />
   );

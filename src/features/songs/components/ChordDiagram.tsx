@@ -1,7 +1,7 @@
 import { memo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { useTheme } from '../../../theme';
+import { fonts, useTheme } from '../../../theme';
 import { diagramBaseFret, type Fingering } from '../../chords';
 
 export interface ChordDiagramProps {
@@ -41,13 +41,7 @@ export const ChordDiagram = memo(function ChordDiagram({
     <View style={{ width: FRET_LABEL_WIDTH + width + stringGap / 2, height: MARKER_ROW + height + 4 }}>
       {frets.map((fret, index) =>
         fret <= 0 ? (
-          <Text
-            key={`m${index}`}
-            style={[
-              styles.marker,
-              { left: x(index) - 6, color: fret < 0 ? colors.textSubtle : colors.textMuted },
-            ]}
-          >
+          <Text key={`m${index}`} style={[styles.marker, { left: x(index) - 6, color: colors.textMuted }]}>
             {fret < 0 ? '×' : '○'}
           </Text>
         ) : null,
@@ -82,7 +76,7 @@ export const ChordDiagram = memo(function ChordDiagram({
               top: MARKER_ROW + (i + 1) * fretGap,
               width,
               height: 1,
-              backgroundColor: colors.border,
+              backgroundColor: colors.control,
             },
           ]}
         />
@@ -136,6 +130,21 @@ export const ChordDiagram = memo(function ChordDiagram({
 
 const styles = StyleSheet.create({
   line: { position: 'absolute' },
-  marker: { position: 'absolute', top: 0, width: 12, fontSize: 11, lineHeight: 14, textAlign: 'center' },
-  fretLabel: { position: 'absolute', left: 0, width: FRET_LABEL_WIDTH - 6, fontSize: 11, textAlign: 'right' },
+  marker: {
+    position: 'absolute',
+    top: 0,
+    width: 12,
+    fontFamily: fonts.text,
+    fontSize: 12,
+    lineHeight: 14,
+    textAlign: 'center',
+  },
+  fretLabel: {
+    position: 'absolute',
+    left: 0,
+    width: FRET_LABEL_WIDTH - 6,
+    fontFamily: fonts.textBold,
+    fontSize: 12,
+    textAlign: 'right',
+  },
 });

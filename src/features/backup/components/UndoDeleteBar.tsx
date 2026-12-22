@@ -34,10 +34,7 @@ export function UndoDeleteBar({ actions, onRestored }: UndoDeleteBarProps) {
   };
 
   return (
-    <View
-      accessibilityLiveRegion="polite"
-      style={[styles.bar, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}
-    >
+    <View accessibilityLiveRegion="polite" style={[styles.bar, { backgroundColor: colors.raised }]}>
       <AppText style={styles.text} numberOfLines={2}>
         “{deletedName}” foi para a lixeira
       </AppText>
@@ -54,8 +51,7 @@ const styles = StyleSheet.create({
     marginHorizontal: spacing.lg,
     marginVertical: spacing.sm,
     paddingLeft: spacing.lg,
-    borderRadius: radius.md,
-    borderWidth: 1,
+    borderRadius: radius.control,
   },
   text: { flex: 1 },
   undo: { paddingHorizontal: spacing.md },

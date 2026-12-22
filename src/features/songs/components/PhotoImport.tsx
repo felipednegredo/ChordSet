@@ -1,7 +1,7 @@
 import { requireOptionalNativeModule } from 'expo';
 import * as ImagePicker from 'expo-image-picker';
 import { useRef, useState } from 'react';
-import { Alert, Linking, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Platform, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, SegmentedControl, TextField } from '../../../components';
 import { spacing } from '../../../theme';
@@ -11,11 +11,12 @@ const recognizer = requireOptionalNativeModule<{ readWords(uri: string): Promise
   'ChordPhoto',
 );
 
-export function PhotoImport({
-  onImport,
-}: {
-  onImport: (song: ReturnType<typeof assemblePhotoPages>) => void;
-}) {
+/** Reading photos needs a native module, present only in the Android app. */
+export const canReadPhotos = Platform.OS === 'android' && recognizer !== null;
+
+export type PhotoSong = ReturnType<typeof assemblePhotoPages>;
+
+export function PhotoImport({ onImport }: { onImport: (song: PhotoSong) => void }) {
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [pages, setPages] = useState<PhotoPage[]>([]);
@@ -125,7 +126,7 @@ export function PhotoImport({
           />
           {pages.map((page, i) => (
             <View key={i} style={styles.group}>
-              <AppText variant="label">
+              <AppText variant="bodyStrong">
                 Página {i + 1} de {pages.length}
               </AppText>
               {page.columns.map((col, j) => (
@@ -171,7 +172,7 @@ export function PhotoImport({
             </View>
           ))}
           <Button
-            label="Adicionar à cifra"
+            label="Usar este texto"
             disabled={busy || !song.content.trim()}
             onPress={() => {
               onImport(song);

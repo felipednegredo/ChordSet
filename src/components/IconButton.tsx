@@ -7,7 +7,7 @@ export interface IconButtonProps {
   icon: IconName;
   onPress: () => void;
   accessibilityLabel: string;
-  variant?: 'plain' | 'filled' | 'accent';
+  variant?: 'plain' | 'outlined' | 'primary';
   size?: number;
   color?: string;
   disabled?: boolean;
@@ -25,9 +25,7 @@ export function IconButton({
   style,
 }: IconButtonProps) {
   const { colors } = useTheme();
-  const background =
-    variant === 'accent' ? colors.accent : variant === 'filled' ? colors.surfaceAlt : 'transparent';
-  const iconColor = color ?? (variant === 'accent' ? colors.onAccent : colors.text);
+  const primary = variant === 'primary';
 
   return (
     <Pressable
@@ -35,14 +33,19 @@ export function IconButton({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      hitSlop={6}
+      accessibilityState={{ disabled }}
+      hitSlop={4}
       style={({ pressed }) => [
         styles.button,
-        { backgroundColor: background, opacity: disabled ? 0.35 : pressed ? 0.6 : 1 },
+        {
+          backgroundColor: primary ? colors.tape : pressed ? colors.raised : 'transparent',
+          borderColor: variant === 'outlined' ? colors.control : 'transparent',
+          opacity: disabled ? 0.45 : pressed && primary ? 0.8 : 1,
+        },
         style,
       ]}
     >
-      <Icon name={icon} size={size} color={iconColor} />
+      <Icon name={icon} size={size} color={color ?? (primary ? colors.onTape : colors.text)} />
     </Pressable>
   );
 }
@@ -51,7 +54,8 @@ const styles = StyleSheet.create({
   button: {
     minWidth: TOUCH_TARGET,
     height: TOUCH_TARGET,
-    borderRadius: radius.pill,
+    borderRadius: radius.control,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },

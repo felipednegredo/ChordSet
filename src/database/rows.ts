@@ -18,7 +18,7 @@ export interface SongRow {
   updated_at: string;
 }
 
-export type SongSummaryRow = Omit<SongRow, 'content' | 'rhythm' | 'tempo' | 'source_url'>;
+export type SongSummaryRow = Omit<SongRow, 'rhythm' | 'tempo' | 'source_url'>;
 
 export interface RepertoireRow {
   id: string;
@@ -45,6 +45,7 @@ export function mapSongSummary(row: SongSummaryRow): SongSummary {
     originalKey: row.original_key,
     currentKey: row.current_key,
     capo: row.capo,
+    content: row.content,
     favorite: row.favorite === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -54,7 +55,6 @@ export function mapSongSummary(row: SongSummaryRow): SongSummary {
 export function mapSong(row: SongRow): Song {
   return {
     ...mapSongSummary(row),
-    content: row.content,
     rhythm: row.rhythm,
     tempo: row.tempo,
     sourceUrl: row.source_url,

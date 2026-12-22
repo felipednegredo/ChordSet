@@ -82,15 +82,13 @@ function EntryEditor({ entry }: { entry: RepertoireEntry }) {
         <AppText variant="title">{entry.song.title}</AppText>
         <AppText color="textMuted">
           Na biblioteca: tom {displayKey(entry.song.currentKey, entry.song.originalKey)}
-          {entry.song.capo ? `, capo ${entry.song.capo}` : ''} · original{' '}
-          {displayKey(entry.song.originalKey, entry.song.originalKey)}
+          {entry.song.capo ? `, capo ${entry.song.capo}` : ''}. Tom original:{' '}
+          {displayKey(entry.song.originalKey, entry.song.originalKey)}.
         </AppText>
       </View>
 
       <View style={styles.group}>
-        <AppText variant="label" color="textMuted">
-          Tom neste repertório
-        </AppText>
+        <AppText variant="label">Tom neste repertório</AppText>
         <View style={styles.row}>
           <Chip label="Mesmo da biblioteca" selected={key === null} onPress={() => setKey(null)} />
           <Chip
@@ -103,9 +101,7 @@ function EntryEditor({ entry }: { entry: RepertoireEntry }) {
       </View>
 
       <View style={styles.group}>
-        <AppText variant="label" color="textMuted">
-          Capo neste repertório
-        </AppText>
+        <AppText variant="label">Capo neste repertório</AppText>
         <View style={styles.row}>
           <Chip label="Mesmo da biblioteca" selected={capo === null} onPress={() => setCapo(null)} />
           <Chip label="Capo específico" selected={capo !== null} onPress={() => setCapo(effectiveCapo)} />
@@ -124,7 +120,7 @@ function EntryEditor({ entry }: { entry: RepertoireEntry }) {
       </View>
 
       <AppText variant="caption" color="textMuted">
-        Esses ajustes valem só para este repertório; a cifra na biblioteca não muda.
+        Esses ajustes valem só para este repertório. A cifra na biblioteca não muda.
       </AppText>
 
       <Button label="Salvar" icon="checkmark" onPress={save} loading={saving} />
