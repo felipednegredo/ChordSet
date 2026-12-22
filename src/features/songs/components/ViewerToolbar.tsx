@@ -1,8 +1,17 @@
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { AppText, Button, Chip, Icon, type IconName, IconButton, Stepper } from '../../../components';
+import {
+  AppText,
+  Button,
+  Chip,
+  Icon,
+  type IconName,
+  IconButton,
+  KeyPicker,
+  Stepper,
+} from '../../../components';
 import { radius, spacing, TOUCH_TARGET, useTheme } from '../../../theme';
-import { CHORD_INSTRUMENTS, type ChordInstrumentId, MAX_CAPO } from '../../chords';
+import { CHORD_INSTRUMENTS, type ChordInstrumentId, MAX_CAPO, semitonesBetweenKeys } from '../../chords';
 import { FONT_SIZE_RANGE, SCROLL_SPEED_RANGE } from '../../settings/settings';
 
 export type ToolbarPanel = 'chord' | 'key' | 'capo' | 'scroll' | 'rhythm' | 'view' | null;
@@ -18,7 +27,7 @@ export interface ViewOptions {
 export interface ViewerToolbarProps {
   /** Short screens (phone lying down): everything in a single strip. */
   compact: boolean;
-  onRead: () => void;
+  onStage: () => void;
   onLearn: () => void;
   panel: ToolbarPanel;
   onPanelChange: (panel: ToolbarPanel) => void;
@@ -105,21 +114,22 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
     switch (panel) {
       case 'key':
         return (
-          <View style={styles.panelRow}>
-            <Stepper
-              label={props.capo > 0 ? `Soa em · formas ${props.shapesKey}` : 'Tom'}
+          <View style={styles.keyPanel}>
+            <KeyPicker
+              keepMode
               value={props.soundingKey}
-              onDecrement={() => props.onTranspose(-1)}
-              onIncrement={() => props.onTranspose(1)}
-              decrementLabel="Diminuir meio tom"
-              incrementLabel="Aumentar meio tom"
+              onChange={(key) => props.onTranspose(semitonesBetweenKeys(props.soundingKey, key))}
             />
-            <Button
-              label={props.resetKeyLabel}
-              variant="ghost"
-              onPress={props.onResetKey}
-              disabled={!props.canResetKey}
-            />
+            {props.capo > 0 || props.canResetKey ? (
+              <View style={styles.keyInfo}>
+                <AppText variant="caption" color="textMuted" style={styles.flex}>
+                  {props.capo > 0 ? `Com capo ${props.capo}, as formas são de ${props.shapesKey}` : ''}
+                </AppText>
+                {props.canResetKey ? (
+                  <Button label={props.resetKeyLabel} variant="ghost" onPress={props.onResetKey} />
+                ) : null}
+              </View>
+            ) : null}
           </View>
         );
       case 'capo':
@@ -174,7 +184,7 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
                 decrementLabel="Diminuir letra"
                 incrementLabel="Aumentar letra"
               />
-              <Button variant="secondary" label="Tela cheia" onPress={props.onRead} />
+              <Button variant="secondary" label="Palco" onPress={props.onStage} />
             </View>
             <View style={styles.options}>
               <Chip
@@ -310,6 +320,9 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.lg,
   },
+  flex: { flex: 1 },
+  keyPanel: { gap: spacing.sm, width: '100%', maxWidth: 480, alignSelf: 'center' },
+  keyInfo: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   tightRow: { gap: spacing.md },
   options: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: spacing.sm },
   compactPanel: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: spacing.sm },

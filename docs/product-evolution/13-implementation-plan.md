@@ -1,6 +1,6 @@
 # 13. Plano de implementação
 
-**P0 aprovado e implementado em dezembro de 2026. R14 e parte do R07 implementados em seguida, a pedido. O restante do P1 em diante espera aprovação.** Cada ficha é um ou mais PRs pequenos, com `npm run validate` verde.
+**P0 aprovado e implementado em dezembro de 2026. R14 e parte do R07 e do R08 implementados em seguida, a pedido. O restante do P1 em diante espera aprovação.** Cada ficha é um ou mais PRs pequenos, com `npm run validate` verde.
 
 Caixa marcada = verificada, com o meio indicado. Caixa vazia no P0 = ainda falta conferir.
 
@@ -104,7 +104,7 @@ Caixa marcada = verificada, com o meio indicado. Caixa vazia no P0 = ainda falta
 - **Arquivos:** `src/theme/*`, `src/components/*`, estilos soltos em `LearnPanel.tsx`, `Performance.tsx`, `RepertoireListScreen.tsx`
 - **Como:** Primeiro tokens com nomes antigos apontando para os novos. Depois componentes, um PR por grupo. Por fim remover os antigos. Fontes estáticas com licença.
 - **Aceite:**
-  - [ ] Teste automático de contraste passa nos três temas (feito em escuro e claro; o tema de palco vem com o R08)
+  - [x] Teste automático de contraste passa nos três temas
   - [x] Nenhuma cor literal em `src/features` (busca no código)
   - [x] Âmbar só em acorde, tom, pulso, favorito e contorno da parte atual na fita (busca no código)
 
@@ -136,6 +136,7 @@ Caixa marcada = verificada, com o meio indicado. Caixa vazia no P0 = ainda falta
 - **Evidência:** Fontes [20] a [25]. Protótipo.
 - **Arquivos:** Novas rotas `app/stage/`, `src/features/stage/`, módulo local de teclas, `plugins/`
 - **Como:** Começar por um teste de dois dias com pedal real. Tema preto, próxima música, trava por toque longo, brilho opcional que volta ao sair, avanço pelo último verso inteiro. Checagem antes de tocar (O3).
+- **Feito:** tela de palco (`StageScreen.tsx`) com tema preto, avanço por página, próxima música, rolagem e trava por toque longo. Faltam pedal, brilho e checagem.
 - **Aceite:**
   - [ ] Repertório de 10 músicas do início ao fim só com o pedal
   - [ ] Travado, nenhum toque muda a tela em 5 minutos de tentativa

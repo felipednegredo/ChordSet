@@ -1,5 +1,6 @@
 import { AppError } from '../../services/errors';
-import { clampCapo, isChordLine, isValidKey, parseChord } from '../chords';
+import { isChordLine } from '../chords';
+import { readCapo, readWrittenKey, writtenKey } from './sheetHints';
 
 /**
  * Imports a chord sheet from a web page (Cifra Club, Cifras, or any site that
@@ -66,7 +67,26 @@ export function hostOf(url: string): string {
   return (/^https?:\/\/([^/?#:]+)/i.exec(url)?.[1] ?? '').toLowerCase().replace(/^(www|m)\./, '');
 }
 
+/** The accented letters of HTML, from their name: "atilde" of "a" is "ã". */
+const ACCENTS: Record<string, string> = {
+  grave: '\u0300',
+  acute: '\u0301',
+  circ: '\u0302',
+  tilde: '\u0303',
+  uml: '\u0308',
+  ring: '\u030a',
+  cedil: '\u0327',
+};
+
 const NAMED_ENTITIES: Record<string, string> = {
+  lsquo: '‘',
+  rsquo: '’',
+  ldquo: '“',
+  rdquo: '”',
+  bull: '•',
+  middot: '·',
+  sharp: '#',
+  num: '#',
   amp: '&',
   lt: '<',
   gt: '>',
@@ -88,6 +108,8 @@ export function decodeEntities(text: string): string {
         body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10);
       return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : entity;
     }
+    const accented = /^([a-z])(grave|acute|circ|tilde|uml|ring|cedil)$/i.exec(body);
+    if (accented) return (accented[1] + ACCENTS[accented[2].toLowerCase()]).normalize('NFC');
     return NAMED_ENTITIES[body.toLowerCase()] ?? entity;
   });
 }
@@ -119,22 +141,58 @@ function firstElement(html: string, tag: string, attributePattern: RegExp): stri
 }
 
 function metaContent(html: string, property: string): string {
-  const pattern = new RegExp(
-    `<meta[^>]+(?:property|name)=["']${property}["'][^>]*content=["']([^"']*)["']|<meta[^>]+content=["']([^"']*)["'][^>]*(?:property|name)=["']${property}["']`,
-    'i',
-  );
-  const match = pattern.exec(html);
-  return decodeEntities(match?.[1] ?? match?.[2] ?? '').trim();
+  for (const [tag] of html.matchAll(/<meta\b(?:"[^"]*"|'[^']*'|[^>"'])*>/gi)) {
+    const attribute = (name: string) => {
+      // The value may hold the other kind of quote: "Don't".
+      const match = new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(tag);
+      return match?.[1] ?? match?.[2] ?? '';
+    };
+    if ([attribute('property'), attribute('name')].includes(property))
+      return decodeEntities(attribute('content')).trim();
+  }
+  return '';
 }
 
-/** The <pre> with the most text: on chord sites that is the cifra. */
+const INLINE_CHORD = /\[[A-G][^\]\s]{0,9}\]/;
+const hasChords = (line: string) =>
+  INLINE_CHORD.test(line) || isChordLine(line.replace(/^\s*\[[^\]]*\]/, ''));
+
+/** The <pre> with the most chords (then the most text): on chord sites that is the cifra. */
 function largestPre(html: string): string | null {
-  let best: string | null = null;
+  let best: { text: string; chords: number } | null = null;
   for (const match of html.matchAll(/<pre\b[^>]*>([\s\S]*?)<\/pre>/gi)) {
     const text = htmlToText(match[1]);
-    if (!best || text.trim().length > best.trim().length) best = text;
+    const chords = text.split('\n').filter(hasChords).length;
+    if (
+      !best ||
+      chords > best.chords ||
+      (chords === best.chords && text.trim().length > best.text.trim().length)
+    )
+      best = { text, chords };
   }
-  return best;
+  return best && best.text.trim() ? best.text : null;
+}
+
+/** Fewer lines with chords than this in a page without <pre> is not a cifra. */
+const MIN_CHORD_LINES = 4;
+
+/** Cifra written in paragraphs: everything from the first line with chords to the last one. */
+function looseSheet(html: string): string | null {
+  const body = html
+    .replace(/<(script|style|head|nav|footer|noscript)\b[\s\S]*?<\/\1>/gi, '\n')
+    // Line breaks and indentation of the source next to a tag are not part of the text.
+    .replace(/(<br\s*\/?>|<(?:p|div|li|section)\b[^>]*>)\s*\n[ \t]*/gi, '$1')
+    .replace(/\n[ \t]+(?=<)/g, '\n')
+    .replace(/<\/p>/gi, '\n\n')
+    .replace(/<\/(?:div|li|h[1-6]|tr|section)>/gi, '\n');
+  const lines = htmlToText(body).split('\n');
+  const marked = lines.flatMap((line, i) => (hasChords(line) ? [i] : []));
+  if (marked.length < MIN_CHORD_LINES) return null;
+  let start = marked[0];
+  while (start > 0 && !lines[start - 1].trim()) start -= 1;
+  // The name of the part that opens the song.
+  if (/^\s*\[[^\]]+\]\s*$/.test(lines[start - 1] ?? '')) start -= 1;
+  return lines.slice(start, marked[marked.length - 1] + 2).join('\n');
 }
 
 const TAB_LINE = /^\s*[A-Ga-g][#b]?\s*\|.*[-|]/;
@@ -166,20 +224,6 @@ export function cleanSheetText(text: string): string {
   return out.join('\n').replace(/\n{3,}/g, '\n\n');
 }
 
-/** First chord of the cifra; a good guess for the key when the page does not say it. */
-export function guessKey(content: string): string | null {
-  for (const line of content.split('\n')) {
-    if (!isChordLine(line)) continue;
-    for (const token of line.trim().split(/\s+/)) {
-      const chord = parseChord(token);
-      if (!chord) continue;
-      const key = `${chord.root}${/^m(?!aj)/.test(chord.quality) ? 'm' : ''}`;
-      if (isValidKey(key)) return key;
-    }
-  }
-  return null;
-}
-
 /** "Tempo Perdido - Legião Urbana - Cifra Club" → title and artist. */
 function splitPageTitle(pageTitle: string): { title: string; artist: string } {
   const parts = pageTitle
@@ -191,29 +235,11 @@ function splitPageTitle(pageTitle: string): { title: string; artist: string } {
   return { title: parts[0] ?? '', artist: parts[1] ?? '' };
 }
 
-function findKey(html: string, text: string): string | null {
-  const tom = firstElement(html, 'span', /id=["']cifra_tom["']/i);
-  const candidates = [inlineText(tom), text];
-  for (const candidate of candidates) {
-    const match = /\btom\s*:\s*([A-G][#b]?m?)(?![a-z#])/i.exec(candidate);
-    if (match) {
-      const key = match[1][0].toUpperCase() + match[1].slice(1);
-      if (isValidKey(key)) return key;
-    }
-  }
-  return null;
-}
-
-function findCapo(html: string, text: string): number {
-  const capo = firstElement(html, 'span', /id=["']cifra_capo["']/i);
-  const match = /capo(?:traste)?[^0-9\n]{0,20}(\d{1,2})/i.exec(inlineText(capo) || text);
-  return match ? clampCapo(Number(match[1])) : 0;
-}
-
 /** Extracts the song from the page HTML. Throws {@link ImportError} when there is no cifra. */
-export function parseSongPage(html: string, url: string): ImportedSong {
-  const pre = largestPre(html);
-  if (!pre || !pre.trim()) {
+export function parseSongPage(page: string, url: string): ImportedSong {
+  const html = page.replace(/<!--[\s\S]*?-->/g, '');
+  const pre = largestPre(html) ?? looseSheet(html);
+  if (!pre) {
     throw new ImportError(
       'Não encontrei uma cifra nesta página. Abra a página da música (não a do artista) ou cole o texto da cifra.',
       'no-sheet',
@@ -235,11 +261,15 @@ export function parseSongPage(html: string, url: string): ImportedSong {
   const pageText = inlineText(
     html.replace(/<(script|style)\b[\s\S]*?<\/\1>/gi, ' ').replace(/<pre\b[\s\S]*?<\/pre>/gi, ' '),
   );
+  const tom = inlineText(firstElement(html, 'span', /id=["']cifra_tom["']/i));
+  const capoText = inlineText(firstElement(html, 'span', /id=["']cifra_capo["']/i));
+  const capo = readCapo(capoText || pageText) ?? readCapo(content) ?? 0;
+  const stated = readWrittenKey(tom) ?? readWrittenKey(pageText) ?? readWrittenKey(content);
   return {
     title,
     artist,
-    key: findKey(html, pageText) ?? guessKey(content),
-    capo: findCapo(html, pageText),
+    key: writtenKey(stated, content, capo),
+    capo,
     content,
     sourceUrl: url,
   };
@@ -257,11 +287,12 @@ export function readSharedText(text: string, subject = ''): ImportedSong {
   const content = cleanSheetText(body);
   if (!content) throw new ImportError('Não há texto para importar.', 'no-sheet');
   const { title, artist } = splitPageTitle(subject);
+  const capo = readCapo(content) ?? 0;
   return {
     title,
     artist,
-    key: findKey('', content) ?? guessKey(content),
-    capo: findCapo('', content),
+    key: writtenKey(readWrittenKey(content), content, capo),
+    capo,
     content,
     sourceUrl: link ? (normalizeImportUrl(link[1]) ?? '') : '',
   };
@@ -278,12 +309,34 @@ export function isSharedLink(text: string): boolean {
 
 const OFFLINE_MESSAGE = 'Sem resposta do site. Verifique sua conexão com a internet.';
 
+/** Bytes 0x80 to 0x9F of windows-1252, the only ones that differ from Latin-1. */
+const WINDOWS_1252 = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ';
+
+function decodeLatin1(bytes: Uint8Array): string {
+  let text = '';
+  for (let i = 0; i < bytes.length; i += 8192) {
+    text += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  }
+  return text.replace(/[\u0080-\u009f]/g, (c) => WINDOWS_1252[c.charCodeAt(0) - 0x80]);
+}
+
+/** Old cifra sites are not in UTF-8; read as if they were, every accent would be lost. */
+export function decodePage(bytes: Uint8Array, contentType: string): string {
+  const head = decodeLatin1(bytes.subarray(0, 4096));
+  const charset =
+    /charset\s*=\s*["']?([\w-]+)/i.exec(contentType) ?? /<meta[^>]+charset\s*=\s*["']?([\w-]+)/i.exec(head);
+  return /^(?:iso-8859-1|iso-8859-15|latin-?1|windows-1252|cp1252)$/i.test(charset?.[1] ?? '')
+    ? decodeLatin1(bytes)
+    : new TextDecoder().decode(bytes);
+}
+
 async function download(url: string, fetchImpl: typeof fetch): Promise<{ status: number; html: string }> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const response = await fetchImpl(url, { signal: controller.signal, headers: HEADERS });
-    return { status: response.status, html: await response.text() };
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    return { status: response.status, html: decodePage(bytes, response.headers.get('content-type') ?? '') };
   } catch (error) {
     throw new ImportError(OFFLINE_MESSAGE, 'offline', error);
   } finally {

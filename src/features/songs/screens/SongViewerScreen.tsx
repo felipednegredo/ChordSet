@@ -17,14 +17,7 @@ import {
 import { toUserMessage } from '../../../services/errors';
 import { radius, spacing, TOUCH_TARGET, useTheme } from '../../../theme';
 import type { RepertoireEntry } from '../../../types';
-import {
-  collectChords,
-  displayKey,
-  parseChordSheet,
-  simplifySheet,
-  splitLabelledSections,
-  transposeSheet,
-} from '../../chords';
+import { collectChords, displayKey } from '../../chords';
 import { LearnPanel } from '../../learn/LearnPanel';
 import { RhythmPanel } from '../../rhythm/components/RhythmPanel';
 import { StrumPatternView } from '../../rhythm/components/StrumPatternView';
@@ -35,9 +28,9 @@ import { ChordCard, ChordStrip } from '../components/ChordStrip';
 import { SectionMap } from '../components/SectionMap';
 import { type ToolbarPanel, ViewerToolbar, type ViewOptions } from '../components/ViewerToolbar';
 import { useAutoScroll } from '../hooks/useAutoScroll';
+import { useDisplayedSheet } from '../hooks/useDisplayedSheet';
 import { useSectionTracker } from '../hooks/useSectionTracker';
 import { useSongViewer } from '../hooks/useSongViewer';
-import { computePlaybackDisplay } from '../playback';
 import { songParts } from '../songMap';
 
 /** Below this height (phone lying down) the controls fold into one strip so the lyrics fit. */
@@ -65,29 +58,15 @@ export function SongViewerScreen() {
   const soundingKey = displayKey(viewer.soundingKey, song?.originalKey);
   const originalKey = displayKey(song?.originalKey ?? '', song?.originalKey);
   const { simplifyChords } = settings;
-  const sheet = useMemo(() => {
-    if (!song) return null;
-    const parsed = parseChordSheet(song.content);
-    return simplifyChords ? simplifySheet(parsed) : parsed;
-  }, [song, simplifyChords]);
+  const displayed = useDisplayedSheet(song, {
+    soundingKey: viewer.soundingKey,
+    capo: viewer.capo,
+    simplifyChords,
+  });
+  const transposed = displayed?.transposed ?? null;
+  const visibleSheet = displayed?.sheet ?? null;
   const rhythm = song?.rhythm ?? '';
   const strumPattern = useMemo(() => (rhythm ? parsePattern(rhythm) : null), [rhythm]);
-  const display = useMemo(
-    () =>
-      song
-        ? computePlaybackDisplay({
-            originalKey: song.originalKey,
-            soundingKey: viewer.soundingKey,
-            capo: viewer.capo,
-          })
-        : null,
-    [song, viewer.soundingKey, viewer.capo],
-  );
-  const transposed = useMemo(
-    () => (sheet && display ? transposeSheet(sheet, display.semitones, display.spelling) : null),
-    [sheet, display],
-  );
-  const visibleSheet = useMemo(() => (transposed ? splitLabelledSections(transposed) : null), [transposed]);
   const parts = useMemo(() => (visibleSheet ? songParts(visibleSheet) : []), [visibleSheet]);
   const sheetChords = useMemo(() => (transposed ? collectChords(transposed) : []), [transposed]);
   const viewOptions: ViewOptions = {
@@ -147,7 +126,7 @@ export function SongViewerScreen() {
   if (viewer.loading) return <LoadingView />;
   if (viewer.error && !song)
     return <ErrorState message={toUserMessage(viewer.error)} onRetry={viewer.reload} />;
-  if (viewer.notFound || !song || !transposed || !visibleSheet || !display) {
+  if (viewer.notFound || !song || !transposed || !visibleSheet || !displayed) {
     return (
       <EmptyState
         icon="document-outline"
@@ -161,7 +140,7 @@ export function SongViewerScreen() {
 
   const { navigation, entry } = viewer;
   // Key, tempo and the rest are in the bar below.
-  const capoInfo = viewer.capo > 0 ? `Capo ${viewer.capo}, formas em ${display.shapesKey}` : null;
+  const capoInfo = viewer.capo > 0 ? `Capo ${viewer.capo}, formas em ${displayed.shapesKey}` : null;
   const { scrollHandlers } = autoScroll;
 
   return (
@@ -283,14 +262,18 @@ export function SongViewerScreen() {
               setPanel(null);
               setLearning(true);
             }}
-            onRead={() => {
+            onStage={() => {
+              autoScroll.stop();
               setPanel(null);
-              setControlsVisible(false);
+              router.push({
+                pathname: '/stage/[id]',
+                params: { id: song.id, ...(entry && { entryId: entry.id }) },
+              });
             }}
             panel={panel}
             onPanelChange={setPanel}
             soundingKey={soundingKey}
-            shapesKey={display.shapesKey}
+            shapesKey={displayed.shapesKey}
             canResetKey={viewer.isKeyOverridden}
             resetKeyLabel={entry ? 'Usar tom da biblioteca' : `Voltar para ${originalKey}`}
             onTranspose={viewer.transpose}

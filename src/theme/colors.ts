@@ -63,3 +63,13 @@ export const lightColors: ColorPalette = {
   flat: '#1D5FB4',
   sharp: '#B83A1B',
 };
+
+/** Black screen and the strongest contrast, for reading at a distance in the dark. */
+export const stageColors: ColorPalette = {
+  ...darkColors,
+  background: '#000000',
+  text: '#FFFFFF',
+  chord: '#FFC94D',
+  tape: '#FFFFFF',
+  onTape: '#000000',
+};

@@ -1,7 +1,7 @@
 import { createContext, type PropsWithChildren, useContext, useMemo } from 'react';
 import { useColorScheme } from 'react-native';
 
-import { type ColorPalette, darkColors, lightColors } from './colors';
+import { type ColorPalette, darkColors, lightColors, stageColors } from './colors';
 import { useSettings } from '../features/settings/SettingsProvider';
 
 export type ColorScheme = 'light' | 'dark';
@@ -25,6 +25,13 @@ export function AppThemeProvider({ children }: PropsWithChildren) {
     [scheme],
   );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+}
+
+const STAGE_THEME: AppTheme = { scheme: 'dark', colors: stageColors };
+
+/** Everything inside uses the stage palette, whatever the theme of the app. */
+export function StageTheme({ children }: PropsWithChildren) {
+  return <ThemeContext.Provider value={STAGE_THEME}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme(): AppTheme {

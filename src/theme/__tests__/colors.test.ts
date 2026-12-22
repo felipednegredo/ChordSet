@@ -1,4 +1,4 @@
-import { type ColorPalette, darkColors, lightColors } from '../colors';
+import { type ColorPalette, darkColors, lightColors, stageColors } from '../colors';
 
 function luminance(hex: string): number {
   const [r, g, b] = [1, 3, 5]
@@ -17,6 +17,7 @@ const TEXT = ['text', 'textMuted', 'chord', 'danger', 'success', 'flat', 'sharp'
 describe.each<[string, ColorPalette]>([
   ['dark', darkColors],
   ['light', lightColors],
+  ['stage', stageColors],
 ])('contrast of the %s theme', (_, colors) => {
   it.each(TEXT)('%s is readable on the background and on surfaces', (name) => {
     expect(contrast(colors[name], colors.background)).toBeGreaterThanOrEqual(4.5);

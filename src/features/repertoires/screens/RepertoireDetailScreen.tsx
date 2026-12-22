@@ -171,12 +171,25 @@ export function RepertoireDetailScreen() {
                 .join(', ')}
             </AppText>
             {entries.length > 0 && !editing ? (
-              <Button
-                label="Tocar repertório"
-                icon="play"
-                onPress={() => openEntry(entries[0])}
-                style={styles.play}
-              />
+              <View style={styles.play}>
+                <Button
+                  label="Tocar repertório"
+                  icon="play"
+                  onPress={() => openEntry(entries[0])}
+                  style={styles.flex}
+                />
+                <Button
+                  label="Palco"
+                  icon="expand-outline"
+                  variant="secondary"
+                  onPress={() =>
+                    router.push({
+                      pathname: '/stage/[id]',
+                      params: { id: entries[0].songId, entryId: entries[0].id },
+                    })
+                  }
+                />
+              </View>
             ) : null}
             {editing ? (
               <AppText variant="caption" color="textMuted">
@@ -224,6 +237,6 @@ const styles = StyleSheet.create({
   headerActions: { flexDirection: 'row', alignItems: 'center' },
   content: { width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center', paddingBottom: spacing.xxxl },
   header: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.sm },
-  play: { marginTop: spacing.sm },
+  play: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
   footer: { padding: spacing.lg },
 });

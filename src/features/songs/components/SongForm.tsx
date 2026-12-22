@@ -35,8 +35,10 @@ import {
 } from '../../rhythm/pattern';
 import { getSongFormErrors, type SongFormErrors } from '../songValidation';
 
-import { readSharedText } from '../webImport';
+import { soundingKeyOf } from '../sheetHints';
+import { hostOf, type ImportedSong, readSharedText } from '../webImport';
 import { canReadPhotos, PhotoImport, type PhotoSong } from './PhotoImport';
+import { WebImportCard } from './WebImportCard';
 
 /** Where the text of a new song comes from. */
 type Source = 'text' | 'link' | 'photo';
@@ -47,9 +49,8 @@ export interface SongFormProps {
   onSubmit: (value: SongInput) => Promise<void>;
   /** Offers the ways to bring a song and treats what was imported as not saved yet. */
   isNew?: boolean;
-  /** Import from a web page, shown when the person picks that source. */
-  linkImport?: React.ReactNode;
-  startWithLink?: boolean;
+  /** Address that arrived from another app, ready to be imported. */
+  link?: string;
   /** Rendered above the fields. */
   header?: React.ReactNode;
   footer?: React.ReactNode;
@@ -77,14 +78,15 @@ export function SongForm({
   header,
   footer,
   isNew = false,
-  linkImport,
-  startWithLink = false,
+  link = '',
 }: SongFormProps) {
   const { colors } = useTheme();
   const scrollRef = useRef<ScrollView>(null);
-  const [source, setSource] = useState<Source>(startWithLink ? 'link' : 'text');
+  const [source, setSource] = useState<Source>(link ? 'link' : 'text');
   /** The key came from the pasted text, not from the person. */
   const [keyFound, setKeyFound] = useState(false);
+  /** What to check in a cifra that was just imported. */
+  const [notice, setNotice] = useState<string | null>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [value, setValue] = useState<SongInput>(initialValue);
   const [errors, setErrors] = useState<SongFormErrors>({});
@@ -115,22 +117,22 @@ export function SongForm({
   const setContent = (content: string) => {
     const metadata = extractMetadata(content);
     const pasted = isNew && !value.content.trim() && content.trim().includes('\n');
-    const found = pasted && !metadata.key ? readPasted(content) : null;
-    setKeyFound(found?.key != null);
+    const found = pasted ? readPasted(content) : null;
+    const stated = metadata.key && isValidKey(metadata.key) ? metadata.key : null;
+    const key = value.content.trim() ? null : (stated ?? found?.key ?? null);
+    const capo = value.content.trim() ? 0 : clampCapo(metadata.capo ?? found?.capo ?? 0);
+    setKeyFound(key !== null && !stated);
+    if (key && capo && sameKey) setSameKey(false);
     setValue((previous) => {
       const next = { ...previous, content };
       if (!previous.title.trim() && metadata.title) next.title = metadata.title;
       if (!previous.artist.trim() && metadata.artist) next.artist = metadata.artist;
-      if (metadata.key && isValidKey(metadata.key) && previous.content.trim() === '') {
-        next.originalKey = metadata.key;
-        if (sameKey) next.currentKey = metadata.key;
+      if (capo) next.capo = capo;
+      if (key) {
+        next.originalKey = key;
+        // The chords of the text are the shapes to play, so with a capo they sound higher.
+        if (sameKey) next.currentKey = soundingKeyOf(key, capo);
       }
-      if (metadata.capo !== undefined && previous.content.trim() === '') next.capo = clampCapo(metadata.capo);
-      if (found?.key) {
-        next.originalKey = found.key;
-        if (sameKey) next.currentKey = found.key;
-      }
-      if (found?.capo && !previous.capo) next.capo = found.capo;
       const rhythm = metadata.extra.rhythm ?? metadata.extra.ritmo ?? metadata.extra.levada;
       if (!previous.rhythm?.trim() && rhythm && parsePattern(rhythm))
         next.rhythm = normalizePatternText(rhythm);
@@ -146,21 +148,59 @@ export function SongForm({
     else Alert.alert('Cifra mantida como estava', 'A conversão perderia parte do texto.');
   };
 
-  const importPhotos = ({ content, metadata }: PhotoSong) =>
-    setValue((previous) => {
-      const importKey =
-        !previous.content.trim() && previous.originalKey === 'C' && metadata.key && isValidKey(metadata.key);
-      const key = importKey ? metadata.key! : previous.originalKey;
-      return {
-        ...previous,
-        title: previous.title.trim() ? previous.title : (metadata.title ?? previous.title),
-        artist: previous.artist.trim() ? previous.artist : (metadata.artist ?? previous.artist),
-        originalKey: key,
-        currentKey: sameKey ? key : previous.currentKey,
-        capo: previous.capo || metadata.capo || 0,
-        content: previous.content.trim() ? previous.content.trimEnd() + '\n{new_page}\n' + content : content,
-      };
+  const importPhotos = ({ content, metadata, repaired, checkCapo }: PhotoSong) => {
+    const first = !value.content.trim();
+    const capo = first ? (metadata.capo ?? value.capo) : value.capo;
+    const key = first && metadata.key ? metadata.key : value.originalKey;
+    const currentKey = first && metadata.key ? soundingKeyOf(key, capo) : value.currentKey;
+    patch({
+      title: value.title.trim() ? value.title : (metadata.title ?? ''),
+      artist: value.artist.trim() ? value.artist : (metadata.artist ?? ''),
+      originalKey: key,
+      currentKey,
+      capo,
+      content: first ? content : `${value.content.trimEnd()}\n{new_page}\n${content}`,
     });
+    setSameKey(currentKey === key);
+    setKeyFound(first && !!metadata.key);
+    setSource('text');
+    setNotice(
+      [
+        'Texto lido da foto. Compare com o papel antes de salvar.',
+        repaired.length ? `Acordes pouco legíveis: ${repaired.join(', ')}.` : null,
+        checkCapo ? 'Não deu para ler a casa do capo.' : null,
+      ]
+        .filter(Boolean)
+        .join(' '),
+    );
+  };
+
+  const importLink = (song: ImportedSong) => {
+    const apply = () => {
+      const key = song.key ?? value.originalKey;
+      const currentKey = soundingKeyOf(key, song.capo);
+      patch({
+        title: song.title || value.title,
+        artist: song.artist || value.artist,
+        originalKey: key,
+        currentKey,
+        capo: song.capo,
+        content: song.content,
+        sourceUrl: song.sourceUrl,
+      });
+      setSameKey(currentKey === key);
+      setKeyFound(!!song.key);
+      setSource('text');
+      const host = hostOf(song.sourceUrl);
+      setNotice(`Cifra importada${host ? ` de ${host}` : ''}. Confira o texto e o tom antes de salvar.`);
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+    };
+    if (!value.content.trim()) return apply();
+    Alert.alert('Trocar a cifra?', 'O texto que está no formulário será substituído pelo do site.', [
+      { text: 'Manter o atual', style: 'cancel' },
+      { text: 'Trocar', onPress: apply },
+    ]);
+  };
 
   const submit = async () => {
     const found = getSongFormErrors(value);
@@ -185,6 +225,8 @@ export function SongForm({
     pattern ? 'com levada' : 'sem levada',
   ].filter(Boolean);
   const showDetails = detailsOpen || !!errors.rhythm;
+  /** The fields wait until there is a cifra to check, so only one thing is asked at a time. */
+  const bringing = source !== 'text' && !dirty;
 
   return (
     <KeyboardAvoidingView
@@ -204,149 +246,160 @@ export function SongForm({
             onChange={setSource}
           />
         ) : null}
-        {source === 'link' ? linkImport : null}
-        {source === 'photo' ? (
-          <PhotoImport
-            onImport={(song) => {
-              importPhotos(song);
+        {source === 'link' ? (
+          <WebImportCard
+            initialUrl={link}
+            onImported={importLink}
+            onPaste={(sourceUrl) => {
+              patch({ sourceUrl });
               setSource('text');
             }}
           />
         ) : null}
+        {source === 'photo' ? <PhotoImport onImport={importPhotos} /> : null}
+        {notice && source === 'text' ? <AppText accessibilityLiveRegion="polite">{notice}</AppText> : null}
 
-        <View style={styles.group}>
-          <TextField
-            label="Cifra"
-            value={value.content}
-            onChangeText={setContent}
-            error={errors.content}
-            multiline
-            monospace
-            autoCapitalize="none"
-            autoCorrect={false}
-            placeholder={CONTENT_PLACEHOLDER}
-            hint="Cole com os acordes em cima da letra ou escreva [Acorde] antes da sílaba."
-          />
-          {value.content.trim() ? (
-            <Button
-              label="Converter para ChordPro"
-              icon="color-wand-outline"
-              variant="ghost"
-              onPress={convert}
-            />
-          ) : null}
-        </View>
-        <TextField
-          label="Título"
-          value={value.title}
-          onChangeText={(title) => patch({ title })}
-          error={errors.title}
-          placeholder="Ex.: Grande é o Senhor"
-          returnKeyType="next"
-        />
-        <TextField
-          label="Artista"
-          value={value.artist}
-          onChangeText={(artist) => patch({ artist })}
-          error={errors.artist}
-          placeholder="Opcional"
-        />
-
-        <View style={styles.group}>
-          <AppText variant="label">Tom em que a cifra está escrita</AppText>
-          <KeyPicker value={value.originalKey} onChange={setOriginalKey} />
-          {keyFound ? (
-            <AppText variant="caption" color="textMuted" accessibilityLiveRegion="polite">
-              Tom identificado pelos acordes. Confira antes de salvar.
-            </AppText>
-          ) : null}
-          {errors.originalKey ? (
-            <AppText variant="caption" color="danger">
-              {errors.originalKey}
-            </AppText>
-          ) : null}
-        </View>
-
-        <Disclosure
-          title="Tom para tocar, capo e levada"
-          summary={extras.join(', ')}
-          open={showDetails}
-          onToggle={() => setDetailsOpen(!showDetails)}
-        >
-          <View style={styles.group}>
-            <AppText variant="label">Tom para tocar</AppText>
-            <View style={styles.row}>
-              <Chip
-                label="Igual ao escrito"
-                selected={sameKey}
-                onPress={() => {
-                  setSameKey(true);
-                  patch({ currentKey: value.originalKey });
-                }}
+        {bringing ? null : (
+          <>
+            <View style={styles.group}>
+              <TextField
+                label="Cifra"
+                value={value.content}
+                onChangeText={setContent}
+                error={errors.content}
+                multiline
+                monospace
+                autoCapitalize="none"
+                autoCorrect={false}
+                placeholder={CONTENT_PLACEHOLDER}
+                hint="Cole com os acordes em cima da letra ou escreva [Acorde] antes da sílaba."
               />
-              <Chip label="Outro tom" selected={!sameKey} onPress={() => setSameKey(false)} />
-            </View>
-            {!sameKey ? (
-              <KeyPicker value={value.currentKey} onChange={(currentKey) => patch({ currentKey })} />
-            ) : null}
-          </View>
-
-          <View style={styles.group}>
-            <AppText variant="label">Capotraste</AppText>
-            <Stepper
-              value={value.capo === 0 ? 'Sem capo' : `Casa ${value.capo}`}
-              onDecrement={() => patch({ capo: clampCapo(value.capo - 1) })}
-              onIncrement={() => patch({ capo: clampCapo(value.capo + 1) })}
-              decrementDisabled={value.capo <= 0}
-              incrementDisabled={value.capo >= MAX_CAPO}
-              decrementLabel="Diminuir capo"
-              incrementLabel="Aumentar capo"
-            />
-          </View>
-
-          <View style={styles.group}>
-            <TextField
-              label="Levada (ritmo)"
-              value={rhythmText}
-              onChangeText={(rhythm) => patch({ rhythm })}
-              onBlur={() => patch({ rhythm: normalizePatternText(rhythmText) })}
-              error={errors.rhythm}
-              monospace
-              autoCapitalize="characters"
-              autoCorrect={false}
-              placeholder="Ex.: D- DU -U DU"
-              hint="D = baixo, U = cima, X = abafado, - = pausa. Cada letra é meio tempo; some x2 no fim para repetir."
-            />
-            <View style={styles.row}>
-              {PATTERN_PRESETS.map((preset) => (
-                <Chip
-                  key={preset.name}
-                  label={preset.name}
-                  selected={pattern !== null && normalizePatternText(rhythmText) === preset.pattern}
-                  onPress={() => patch({ rhythm: preset.pattern, tempo: tempo ?? preset.tempo })}
+              {value.content.trim() ? (
+                <Button
+                  label="Converter para ChordPro"
+                  icon="color-wand-outline"
+                  variant="ghost"
+                  onPress={convert}
                 />
-              ))}
+              ) : null}
             </View>
-            {pattern ? <StrumPatternView pattern={pattern} /> : null}
-            {pattern ? (
-              <Stepper
-                label="Andamento"
-                value={tempo === null ? `${DEFAULT_TEMPO} BPM` : `${tempo} BPM`}
-                onDecrement={() => patch({ tempo: clampTempo((tempo ?? DEFAULT_TEMPO) - 2) })}
-                onIncrement={() => patch({ tempo: clampTempo((tempo ?? DEFAULT_TEMPO) + 2) })}
-                decrementDisabled={(tempo ?? DEFAULT_TEMPO) <= TEMPO_RANGE.min}
-                incrementDisabled={(tempo ?? DEFAULT_TEMPO) >= TEMPO_RANGE.max}
-                decrementLabel="Diminuir andamento"
-                incrementLabel="Aumentar andamento"
-              />
-            ) : null}
-          </View>
-        </Disclosure>
+            <TextField
+              label="Título"
+              value={value.title}
+              onChangeText={(title) => patch({ title })}
+              error={errors.title}
+              placeholder="Ex.: Grande é o Senhor"
+              returnKeyType="next"
+            />
+            <TextField
+              label="Artista"
+              value={value.artist}
+              onChangeText={(artist) => patch({ artist })}
+              error={errors.artist}
+              placeholder="Opcional"
+            />
+
+            <View style={styles.group}>
+              <AppText variant="label">Tom em que a cifra está escrita</AppText>
+              <KeyPicker value={value.originalKey} onChange={setOriginalKey} />
+              {keyFound ? (
+                <AppText variant="caption" color="textMuted" accessibilityLiveRegion="polite">
+                  {value.capo && !sameKey
+                    ? `Tom identificado pela cifra. Com capo na ${value.capo}ª casa, soa em ${value.currentKey}.`
+                    : 'Tom identificado pela cifra. Confira antes de salvar.'}
+                </AppText>
+              ) : null}
+              {errors.originalKey ? (
+                <AppText variant="caption" color="danger">
+                  {errors.originalKey}
+                </AppText>
+              ) : null}
+            </View>
+
+            <Disclosure
+              title="Tom para tocar, capo e levada"
+              summary={extras.join(', ')}
+              open={showDetails}
+              onToggle={() => setDetailsOpen(!showDetails)}
+            >
+              <View style={styles.group}>
+                <AppText variant="label">Tom para tocar</AppText>
+                <View style={styles.row}>
+                  <Chip
+                    label="Igual ao escrito"
+                    selected={sameKey}
+                    onPress={() => {
+                      setSameKey(true);
+                      patch({ currentKey: value.originalKey });
+                    }}
+                  />
+                  <Chip label="Outro tom" selected={!sameKey} onPress={() => setSameKey(false)} />
+                </View>
+                {!sameKey ? (
+                  <KeyPicker value={value.currentKey} onChange={(currentKey) => patch({ currentKey })} />
+                ) : null}
+              </View>
+
+              <View style={styles.group}>
+                <AppText variant="label">Capotraste</AppText>
+                <Stepper
+                  value={value.capo === 0 ? 'Sem capo' : `Casa ${value.capo}`}
+                  onDecrement={() => patch({ capo: clampCapo(value.capo - 1) })}
+                  onIncrement={() => patch({ capo: clampCapo(value.capo + 1) })}
+                  decrementDisabled={value.capo <= 0}
+                  incrementDisabled={value.capo >= MAX_CAPO}
+                  decrementLabel="Diminuir capo"
+                  incrementLabel="Aumentar capo"
+                />
+              </View>
+
+              <View style={styles.group}>
+                <TextField
+                  label="Levada (ritmo)"
+                  value={rhythmText}
+                  onChangeText={(rhythm) => patch({ rhythm })}
+                  onBlur={() => patch({ rhythm: normalizePatternText(rhythmText) })}
+                  error={errors.rhythm}
+                  monospace
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  placeholder="Ex.: D- DU -U DU"
+                  hint="D = baixo, U = cima, X = abafado, - = pausa. Cada letra é meio tempo; some x2 no fim para repetir."
+                />
+                <View style={styles.row}>
+                  {PATTERN_PRESETS.map((preset) => (
+                    <Chip
+                      key={preset.name}
+                      label={preset.name}
+                      selected={pattern !== null && normalizePatternText(rhythmText) === preset.pattern}
+                      onPress={() => patch({ rhythm: preset.pattern, tempo: tempo ?? preset.tempo })}
+                    />
+                  ))}
+                </View>
+                {pattern ? <StrumPatternView pattern={pattern} /> : null}
+                {pattern ? (
+                  <Stepper
+                    label="Andamento"
+                    value={tempo === null ? `${DEFAULT_TEMPO} BPM` : `${tempo} BPM`}
+                    onDecrement={() => patch({ tempo: clampTempo((tempo ?? DEFAULT_TEMPO) - 2) })}
+                    onIncrement={() => patch({ tempo: clampTempo((tempo ?? DEFAULT_TEMPO) + 2) })}
+                    decrementDisabled={(tempo ?? DEFAULT_TEMPO) <= TEMPO_RANGE.min}
+                    incrementDisabled={(tempo ?? DEFAULT_TEMPO) >= TEMPO_RANGE.max}
+                    decrementLabel="Diminuir andamento"
+                    incrementLabel="Aumentar andamento"
+                  />
+                ) : null}
+              </View>
+            </Disclosure>
+          </>
+        )}
         {footer}
       </ScrollView>
-      <FormFooter>
-        <Button label={submitLabel} icon="checkmark" onPress={submit} loading={saving} />
-      </FormFooter>
+      {bringing ? null : (
+        <FormFooter>
+          <Button label={submitLabel} icon="checkmark" onPress={submit} loading={saving} />
+        </FormFooter>
+      )}
     </KeyboardAvoidingView>
   );
 }
