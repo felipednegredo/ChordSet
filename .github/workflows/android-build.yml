@@ -133,17 +133,22 @@ jobs:
           if [ "$BUILD_TYPE" = "debug" ]; then TASK=assembleDebug; else TASK=assembleRelease; fi
           LOG="$RUNNER_TEMP/gradle-build.log"
           # Retry only when a plugin or dependency could not be downloaded; real build errors fail at once.
+          # The Gradle Plugin Portal has been unavailable for minutes at a time, so the waits add up to 7.5 min.
+          WAITS=(30 60 120 240)
+          PORTAL=https://plugins.gradle.org/m2/org/gradle/toolchains/foojay-resolver-convention/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin/1.0.0/org.gradle.toolchains.foojay-resolver-convention.gradle.plugin-1.0.0.pom
           NETWORK_ERRORS='was not found in any of the following sources|Could not (GET|HEAD|download|resolve)|Received status code (429|5[0-9][0-9])|Read timed out|Connection reset'
-          for ATTEMPT in 1 2 3; do
+          for ATTEMPT in 1 2 3 4 5; do
             STATUS=0
             ./gradlew "$TASK" \
               --no-daemon \
               -PreactNativeArchitectures="$ARCHITECTURES" \
               -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" 2>&1 | tee "$LOG" || STATUS=$?
             if [ "$STATUS" -eq 0 ]; then break; fi
-            if [ "$ATTEMPT" -eq 3 ] || ! grep -qE "$NETWORK_ERRORS" "$LOG"; then exit "$STATUS"; fi
-            echo "::warning::Gradle could not download a dependency (attempt $ATTEMPT of 3). Retrying in $((ATTEMPT * 30))s."
-            sleep $((ATTEMPT * 30))
+            if [ "$ATTEMPT" -eq 5 ] || ! grep -qE "$NETWORK_ERRORS" "$LOG"; then exit "$STATUS"; fi
+            WAIT=${WAITS[$((ATTEMPT - 1))]}
+            PORTAL_STATUS=$(curl -sL -m 15 -o /dev/null -w '%{http_code}' "$PORTAL" || true)
+            echo "::warning::Gradle could not download a dependency (attempt $ATTEMPT of 5, plugin portal answered $PORTAL_STATUS). Retrying in ${WAIT}s."
+            sleep "$WAIT"
           done
 
       - name: Collect APK
