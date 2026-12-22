@@ -1,0 +1,33 @@
+B0 baixo snr40: frames 136 none 5 gross 0 median|err| 0.01c p95 0.06c
+B0 baixo snr20: frames 136 none 6 gross 0 median|err| 0.02c p95 0.06c
+B0 baixo snr10: frames 136 none 10 gross 0 median|err| 0.03c p95 0.06c
+E1 baixo snr40: frames 136 none 4 gross 0 median|err| 0.00c p95 0.01c
+E1 baixo snr20: frames 136 none 5 gross 0 median|err| 0.01c p95 0.02c
+E1 baixo snr10: frames 136 none 8 gross 0 median|err| 0.02c p95 0.08c
+E2 snr40: frames 136 none 0 gross 0 median|err| 0.05c p95 0.30c
+E2 snr20: frames 136 none 0 gross 0 median|err| 0.05c p95 0.32c
+E2 snr10: frames 136 none 5 gross 0 median|err| 0.10c p95 0.31c
+A2 snr40: frames 136 none 0 gross 0 median|err| 0.04c p95 0.28c
+A2 snr20: frames 136 none 0 gross 0 median|err| 0.06c p95 0.29c
+A2 snr10: frames 136 none 22 gross 0 median|err| 0.11c p95 0.30c
+D3 snr40: frames 136 none 0 gross 0 median|err| 0.02c p95 0.06c
+D3 snr20: frames 136 none 0 gross 0 median|err| 0.04c p95 0.18c
+D3 snr10: frames 136 none 43 gross 1 median|err| 0.08c p95 0.45c
+G3 snr40: frames 136 none 2 gross 0 median|err| 0.04c p95 0.10c
+G3 snr20: frames 136 none 3 gross 0 median|err| 0.07c p95 0.24c
+G3 snr10: frames 136 none 44 gross 0 median|err| 0.12c p95 0.99c
+B3 snr40: frames 136 none 13 gross 0 median|err| 0.12c p95 0.47c
+B3 snr20: frames 136 none 7 gross 0 median|err| 0.16c p95 0.52c
+B3 snr10: frames 136 none 69 gross 0 median|err| 0.32c p95 0.89c
+E4 snr40: frames 136 none 48 gross 0 median|err| 0.10c p95 0.64c
+E4 snr20: frames 136 none 45 gross 0 median|err| 0.16c p95 2.24c
+E4 snr10: frames 136 none 75 gross 0 median|err| 0.20c p95 0.91c
+D5 cav snr40: frames 136 none 87 gross 0 median|err| 0.41c p95 1.03c
+D5 cav snr20: frames 136 none 85 gross 0 median|err| 0.46c p95 0.92c
+D5 cav snr10: frames 136 none 102 gross 0 median|err| 0.54c p95 1.36c
+E5 cav snr40: frames 136 none 93 gross 0 median|err| 0.43c p95 1.51c
+E5 cav snr20: frames 136 none 107 gross 0 median|err| 0.55c p95 1.47c
+E5 cav snr10: frames 136 none 106 gross 1 median|err| 0.74c p95 1.68c
+cpu chromatic: 1.04 ms/analysis, 93 analyses for 4s audio = 2.4% of one core (node, this container)
+cpu guitar: 0.71 ms/analysis, 93 analyses for 4s audio = 1.6% of one core (node, this container)
+cpu bass: 0.99 ms/analysis, 93 analyses for 4s audio = 2.3% of one core (node, this container)

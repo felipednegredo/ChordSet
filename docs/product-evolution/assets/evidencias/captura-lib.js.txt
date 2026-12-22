@@ -1,0 +1,36 @@
+const {chromium}=require('playwright');
+const LONG=`{title: Caminho de Volta}
+{artist: Demonstração}
+{key: G}
+{tempo: 76}
+
+[Intro] G  D/F#  Em7  C7M(9) (2x)
+
+[Primeira Parte]
+G              D/F#
+Quando a noite chegar devagar
+Em7                C7M(9)
+Eu vou lembrar do caminho de volta
+G                 D/F#
+Cada estrada que eu pude trilhar
+Am7(11)           D7(4)    D7
+Me ensinou a abrir outra porta
+
+[Refrão]
+C            G/B
+E eu canto alto outra vez
+Am7              G
+Para o vento levar a canção
+C              G/B
+E eu canto, e talvez
+F7M              D7(4)
+Você ouça do outro lado, então
+
+[Segunda Parte]
+G              D/F#
+Quando o dia nascer sobre o mar
+Em7                C7M(9)
+Vou guardar o que a noite me trouxe
+`;
+async function open({w=390,h=844,scheme='dark',scale=2,ctx={}}={}){const b=await chromium.launch();const c=await b.newContext({viewport:{width:w,height:h},colorScheme:scheme,deviceScaleFactor:scale,locale:'pt-BR',...ctx});const g=await c.newPage();g.on('dialog',d=>d.accept());g.on('pageerror',e=>console.log('PE',e.message));await g.goto('http://localhost:8123/');await g.getByText('Minhas cifras').waitFor();await g.waitForTimeout(500);return {b,c,g};}
+module.exports={open,LONG,chromium};

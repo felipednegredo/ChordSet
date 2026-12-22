@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ChordSet, revisão do protótipo</title>
+    <link rel="stylesheet" href="app.css" />
+    <style>
+      html,
+      body {
+        height: auto;
+      }
+      body {
+        padding: 28px 32px 60px;
+      }
+      h1 {
+        margin-bottom: 6px;
+      }
+      nav.t {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 20px 0;
+      }
+      .ctl {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        margin-bottom: 24px;
+      }
+      .area {
+        display: flex;
+        gap: 32px;
+        align-items: flex-start;
+        flex-wrap: wrap;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        font-weight: 700;
+        margin-bottom: 8px;
+      }
+      iframe {
+        border: 1px solid var(--control);
+        background: #0f1115;
+        display: block;
+        max-width: calc(100vw - 64px);
+      }
+      #atual img {
+        width: 390px;
+        max-width: calc(100vw - 64px);
+        border: 1px solid var(--control);
+        display: block;
+      }
+      #atual p {
+        max-width: 390px;
+      }
+      a {
+        color: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Protótipo do ChordSet</h1>
+    <p class="muted">
+      Escolha a tela e o tamanho. Tudo dentro da moldura é navegável.
+      <a href="direcoes.html">Ver as três direções visuais</a> ou <a href="app.html">abrir em tela cheia</a>.
+    </p>
+    <nav class="t" id="telas" aria-label="Telas"></nav>
+    <div class="ctl">
+      <div class="opts" id="tam" role="group" aria-label="Tamanho"></div>
+      <div class="opts" id="tema" role="group" aria-label="Tema"></div>
+    </div>
+    <div class="area">
+      <figure id="atual"></figure>
+      <figure>
+        <figcaption>Proposta</figcaption>
+        <iframe id="q" title="Protótipo"></iframe>
+      </figure>
+    </div>
+    <script>
+      const TELAS = [
+        ['Início', 'inicio'],
+        ['Biblioteca', 'biblioteca', '01-biblioteca-escuro'],
+        ['Detalhes da música', 'musica/1'],
+        ['Cifra', 'cifra/1', '04-cifra-escuro'],
+        ['Importação', 'importar', '05-nova-cifra-topo'],
+        ['Repertórios', 'repertorios', '06-repertorios'],
+        ['Detalhe do repertório', 'repertorio/1', '07-organizar'],
+        ['Palco', 'palco/1/1', '08-modo-leitura'],
+        ['Treino', 'treino', '09-aprender-metronomo'],
+        ['Resultado', 'resultado'],
+        ['Afinador', 'afinador', '11-afinador'],
+        ['Metrônomo', 'metronomo'],
+        ['Acordes', 'acordes'],
+        ['Ajustes', 'ajustes', '14-ajustes'],
+      ];
+      const TAM = [
+        ['Celular compacto', 360, 640],
+        ['Celular grande', 412, 915],
+        ['Celular deitado', 844, 390],
+        ['Tablet deitado', 1280, 800],
+        ['Tablet em pé', 800, 1280],
+      ];
+      let t = 3,
+        z = 1,
+        tema = 'escuro';
+      const $ = (s) => document.querySelector(s);
+      const bt = (x, on, f) => {
+        const b = document.createElement('button');
+        b.className = 'opt';
+        b.textContent = x;
+        b.ariaPressed = on;
+        b.onclick = f;
+        return b;
+      };
+      function ver() {
+        $('#telas').replaceChildren(
+          ...TELAS.map((x, i) =>
+            bt(x[0], i === t, () => {
+              t = i;
+              ver();
+            }),
+          ),
+        );
+        $('#tam').replaceChildren(
+          ...TAM.map((x, i) =>
+            bt(x[0], i === z, () => {
+              z = i;
+              ver();
+            }),
+          ),
+        );
+        $('#tema').replaceChildren(
+          ...['escuro', 'claro'].map((x) =>
+            bt('Tema ' + x, x === tema, () => {
+              tema = x;
+              ver();
+            }),
+          ),
+        );
+        const [nome, rota, img] = TELAS[t];
+        $('#q').width = TAM[z][1];
+        $('#q').height = TAM[z][2];
+        $('#q').src = `app.html?tema=${tema}&v=${Date.now()}#/${rota}`;
+        $('#atual').innerHTML =
+          '<figcaption>Atual</figcaption>' +
+          (img
+            ? `<img src="../screenshots/atual/${img}.png" alt="Tela atual: ${nome}">`
+            : '<p class="muted">Esta tela não existe no app hoje.</p>');
+      }
+      ver();
+    </script>
+  </body>
+</html>

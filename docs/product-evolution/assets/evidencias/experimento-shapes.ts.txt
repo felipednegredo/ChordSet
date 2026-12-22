@@ -1,0 +1,2 @@
+import { getFingerings } from '../../features/chords';
+test('s',()=>{const R=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'];const o=[];for(const q of ['','m','7','m7','7M'])o.push(q+' :: '+R.map(r=>r+q+'='+(getFingerings(r+q,'guitar')[0]?.frets.map(f=>f<0?'x':f).join(',')??'-')).join('  '));require('fs').writeFileSync('../exp/shapes.txt',o.join('\n')+'\n');});

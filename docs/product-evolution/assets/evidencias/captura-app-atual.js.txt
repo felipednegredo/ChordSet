@@ -1,0 +1,21 @@
+const {open,LONG}=require('./lib');const D='/tmp/claude-0/s/205914593965/scratchpad/shots/';
+const COL='{title: Duas colunas}\n'+LONG.split('\n').slice(4,22).join('\n')+'\n{column_break}\n'+LONG.split('\n').slice(20).join('\n');
+async function add(g,txt){await g.getByText('Nova cifra').last().click();await g.waitForTimeout(500);await g.locator('textarea:visible').last().fill(txt);await g.getByText('Salvar cifra').last().click();await g.waitForTimeout(1000);}
+const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};const cr=(a,b)=>{const[x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return ((x+.05)/(y+.05)).toFixed(2)};
+console.log('contrast dark: text',cr('#F3F1EC','#0F1115'),'muted',cr('#A3A9B6','#171A21'),'subtle',cr('#969EAD','#171A21'),'accent',cr('#F2B544','#0F1115'),'border/bg',cr('#2B303B','#0F1115'),'border/surf',cr('#2B303B','#171A21'));
+console.log('contrast light: muted',cr('#625D55','#F7F4EE'),'subtle',cr('#706A60','#F7F4EE'),'accent',cr('#A64708','#F7F4EE'),'chord',cr('#B4490A','#F7F4EE'),'success',cr('#1E9E5A','#FFFFFF'),'flat',cr('#1F6FD1','#FFFFFF'),'sharp',cr('#D2452B','#FFFFFF'),'border',cr('#E1D9CB','#F7F4EE'));
+const measure=g=>g.evaluate(()=>{const r=[...document.querySelectorAll('[role=button],[role=tab],[role=checkbox],button,a')].map(e=>{const b=e.getBoundingClientRect();return [Math.round(b.width),Math.round(b.height),(e.getAttribute('aria-label')||e.innerText||'').slice(0,30).replace(/\n/g,' ')]}).filter(x=>x[0]>0);return r.filter(x=>x[1]<48||x[0]<48)});
+const jobs=[
+async()=>{const {b,g}=await open({w:360,h:640});await add(g,LONG);await g.screenshot({path:D+'d-360-cifra.png'});console.log('360 <48:',JSON.stringify(await measure(g)));
+ const top=await g.evaluate(()=>{const n=[...document.querySelectorAll('div')].filter(e=>e.children.length==0&&e.textContent=='INTRO');const t=[...document.querySelectorAll('[role=button]')].filter(e=>/Tom/.test(e.getAttribute('aria-label')||''));return [n.map(e=>e.getBoundingClientRect().top),t.map(e=>e.getBoundingClientRect().top)]});console.log('360 intro top / toolbar top',JSON.stringify(top));await b.close()},
+async()=>{const {b,g}=await open({w:360,h:640});await add(g,COL);await g.screenshot({path:D+'d-360-colunas.png'});await b.close()},
+async()=>{const {b,g}=await open({w:844,h:390});await add(g,LONG);await g.screenshot({path:D+'d-paisagem-celular.png'});await b.close()},
+async()=>{const {b,g}=await open({w:1280,h:800,scale:1});await add(g,LONG);await g.screenshot({path:D+'d-tablet-paisagem.png'});await g.goto('http://localhost:8123/');await g.waitForTimeout(1200);await g.screenshot({path:D+'d-tablet-biblioteca.png'});await b.close()},
+async()=>{const {b,g}=await open();console.log('lib <48:',JSON.stringify(await measure(g)));await g.goto('http://localhost:8123/tuner');await g.waitForTimeout(1000);console.log('tuner <48:',JSON.stringify(await measure(g)));
+ await g.goto('http://localhost:8123/');await g.waitForTimeout(1000);await add(g,LONG);
+ // keyboard (pedal) test
+ const y=()=>g.evaluate(()=>Math.max(...[...document.querySelectorAll('div')].map(e=>e.scrollTop)));const a=await y();await g.keyboard.press('ArrowRight');await g.keyboard.press('PageDown');await g.waitForTimeout(500);console.log('pedal keys scroll web',a,await y(),g.url().slice(-20));
+ // accidental tap
+ await g.getByText('Quando').first().click().catch(()=>{});await g.waitForTimeout(400);console.log('after tap controls hidden:',await g.getByText('Mostrar controles').count());
+ await b.close()}];
+(async()=>{for(const j of jobs)try{await j()}catch(e){console.log('ERR',e.message.slice(0,200))}})();

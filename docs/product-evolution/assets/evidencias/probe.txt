@@ -1,0 +1,57 @@
+repeat [{"kind":"default","label":null,"lines":[{"kind":"label","text":"Intro"},{"kind":"chords","chords":[{"chord":"G","column":0},{"chord":"D","column":2},{"chord":"Em","column":6},{"chord":"C","column":9}]}]}]
+repeat roundtrip "[G] [D] [Em] [C]\n\n[G]letra[D] aqui"
+refrao [["default",null,["label","lyrics","empty","label","lyrics"]]]
+new syntax [{"kind":"default","label":null,"lines":[{"kind":"lyrics","segments":[{"chord":null,"lyrics":"{start_of_chorus label=\"Refrão 1\"}"}]},{"kind":"lyrics","segments":[{"chord":"G","lyrics":"oi"}]}]}]
+F in G -> C: A#
+G in A -> D? C
+Bbm key C#m A->: C#7
+stepKey G -1 -> F#
+stepKey A -1 -> G#
+stepKey C 1 -> C#
+stepKey C 3 -> D#
+stepKey E -1 -> D#
+stepKey D 1 -> D#
+capo shapes: Eb capo1 D ; F#m capo2 Em; Bb capo 3 G; Db capo1 C
+isChordLine(A) = true
+isChordLine(E) = true
+isChordLine(Em) = true
+isChordLine(A E) = true
+isChordLine(Do Re) = false
+isChordLine(G7M/9) = true
+isChordLine(C7+) = true
+isChordLine(Am7(b5)) = true
+isChordLine(D/F#) = true
+isChordLine(G - D) = true
+isChordLine(G  D  :|) = false
+isChordLine(||: G D :||) = false
+isChordLine(E ela vem) = false
+isChordLine(Bb º) = false
+isChordLine(F#m7(11)) = true
+isChordLine(A4) = true
+isChordLine(C(add9)) = true
+isChordLine(D7sus4) = true
+isChordLine(G|D|Em|C) = false
+isChordLine((G D)) = false
+isChordLine(G, D) = true
+isChordLine(G*) = false
+isChordLine(H7) = false
+guessKey relative: Am | F | D
+tab w/o wrap ["lyrics","lyrics"]
+chord over long [{"kind":"default","label":null,"lines":[{"kind":"lyrics","segments":[{"chord":"G","lyrics":"Letra"},{"chord":"D/F#","lyrics":" "},{"chord":"Em","lyrics":""}]}]}]
+fing C: x 3 2 0 1 0 | x 3 x 0 1 0 | x 3 2 0 1 3
+fing F: 1 3 3 2 1 1 | 1 0 3 2 1 x | x x 3 2 1 1
+fing Bm: x 2 4 4 3 2 | x 2 4 4 3 x | x 2 0 4 3 2
+fing F#m7(11): 2 2 2 2 2 0 | 2 2 2 2 2 2 | 2 2 2 2 0 0
+fing Bb7M(9): x 1 0 2 1 1 | x 1 0 2 1 x | 6 3 3 3 3 5
+fing Ebm: x x 1 3 4 2 | x 6 4 3 4 x | x 6 8 8 7 6
+fing C#m7(b5): x 4 2 4 2 3 | x 4 2 4 0 3 | x 4 5 4 2 0
+fing Ab: 4 3 1 1 1 4 | 4 3 1 1 1 x | 4 3 1 1 x x
+fing G#°: 4 2 0 1 3 1 | 4 2 0 1 0 1 | 4 2 0 4 0 1
+fing E7(#9): 0 2 0 1 0 3 | 0 2 0 1 3 3 | 0 x 0 1 0 3
+fing A/C#: x 4 2 2 2 x | x 4 2 2 2 0 | x 4 2 2 2 5
+fing G/B: x 2 0 0 0 3 | x 2 0 0 0 x | x 2 0 0 3 3
+fing C7/9/13: x 3 0 3 5 5 | 8 5 8 5 5 5 | 8 5 7 5 5 6
+parse 50 lines 0.0ms transpose 1.0ms
+parse 500 lines 1.0ms transpose 18.0ms
+parse 3000 lines 10.0ms transpose 35.0ms
+fingering cold 12.0ms

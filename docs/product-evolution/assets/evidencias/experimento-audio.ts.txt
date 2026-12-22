@@ -1,0 +1,39 @@
+import { analyze, AttackListener } from '../../features/learn/listener';
+import { chordTargets } from '../../features/learn/exercise';
+import { getFingerings, chordPitches } from '../../features/chords';
+import { midiToFrequency, centsBetween, frequencyToMidi } from '../../features/tuner/frequency';
+import { PitchAnalyzer } from '../../features/tuner/analyzer';
+const RATE = 48000, G=[40,45,50,55,59,64];
+let seed = 7; const rnd=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296*2-1;};
+const gauss=()=>(rnd()+rnd()+rnd())/1.0;
+// Karplus-Strong pluck with fractional delay
+function pluck(f:number, dur:number, bright=0.5){const n=Math.round(dur*RATE),out=new Float32Array(n);const P=RATE/f-0.5;const N=Math.floor(P);const frac=P-N;const c=(1-frac)/(1+frac);
+ let exc=Array.from({length:N},()=>rnd()); for(let k=0;k<2;k++) exc=exc.map((v,i)=>(v+exc[(i+N-1)%N])/2);
+ const m=exc.reduce((a,b)=>a+b,0)/N; const buf=exc.map(v=>v-m); let i=0,prev=0,apx=0,apy=0;
+ for(let t=0;t<n;t++){const x=buf[i];out[t]=x;const lp=0.996*((1-bright)*x+bright*prev);prev=x;const y=c*lp+apx-c*apy;apx=lp;apy=y;buf[i]=y;i=(i+1)%N;}return out;}
+function strum(sym:string,snrDb:number,strumMs=8,detune=0){const fr=getFingerings(sym,'guitar')[0].frets;const n=RATE*0.9|0;const lead=RATE*0.4|0;const out=new Float32Array(n+lead);let k=0;
+ fr.forEach((f,i)=>{if(f<0)return;const s=pluck(midiToFrequency(G[i]+f)*2**(rnd()*detune/1200),0.8);const o=lead+Math.round(strumMs*k++*RATE/1000);for(let t=0;t<s.length&&o+t<out.length;t++)out[o+t]+=s[t]*0.18;});
+ let e=0;for(let t=lead;t<lead+RATE*0.1;t++)e+=out[t]**2;e=Math.sqrt(e/(RATE*0.1));const nz=e*10**(-snrDb/20);for(let t=0;t<out.length;t++)out[t]+=gauss()*nz;return out;}
+function run(played:string,target:string,snr:number,ms:number){const T=chordTargets([target],0)[0];let r:any=undefined;const l=new AttackListener((_a,s,rate)=>{if(r===undefined)r=analyze(s,rate,440,T).correct;},()=>{});const x=strum(played,snr,ms,4);for(let i=0;i<x.length;i+=2048)l.push(x.subarray(i,i+2048),RATE);l.finish();return r===undefined?'none':r;}
+
+// level-normalised strum: attack RMS 0.05 (-26 dBFS); app semantics: null results are retried, first non-null counts
+function mix(sym:string,snr:number,ms:number){const x=strum(sym,200,ms,4);const lead=RATE*0.4|0;let e=0;for(let t=lead;t<lead+RATE*0.1;t++)e+=x[t]**2;e=Math.sqrt(e/(RATE*0.1));const g=0.05/e,nz=0.05*10**(-snr/20);return x.map(v=>v*g+gauss()*nz);}
+function run2(p:string,t:string,snr:number,ms:number){const T=chordTargets([t],0)[0];let r:any='inc';const l=new AttackListener((_a,s,rate)=>{const c=analyze(s,rate,440,T).correct;if(r==='inc'&&c!==null)r=c;},()=>{});const x=mix(p,snr,ms);for(let i=0;i<x.length;i+=2048)l.push(x.subarray(i,i+2048),RATE);l.finish();return r;}
+// PROTOTYPE: 341 ms window after onset (known onset), 12 kHz, chroma from spectral peaks, target must be the best (or within margin) of 60 templates
+const NAMES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];const TPL=NAMES.flatMap(n=>['','m','7','m7','7M'].map(q=>n+q)).map(n=>({n,pc:chordPitches(n)!.pitchClasses}));
+function chroma(x:Float32Array){const f=4,N=4096,y=new Float32Array(N);const o=(RATE*0.4|0)+Math.round(RATE*0.03);for(let i=0;i<N;i++){let s=0;for(let k=0;k<f;k++)s+=x[o+i*f+k]||0;y[i]=s/f*(0.5-0.5*Math.cos(2*Math.PI*i/(N-1)));}
+ const c=new Array(12).fill(0);const mag:number[]=[];for(let q=0;q<=36*3;q++){const m=40+q/3;const w=2*Math.PI*midiToFrequency(m)/(RATE/f);let a=0,b=0;const k=2*Math.cos(w);for(const v of y){const z=v+k*a-b;b=a;a=z;}mag.push(Math.sqrt(Math.max(0,a*a+b*b-k*a*b)));}
+ for(let i=1;i<mag.length-1;i++)if(mag[i]>mag[i-1]&&mag[i]>=mag[i+1]&&i%3===0)c[(40+i/3)%12]+=Math.sqrt(mag[i]);const n=Math.hypot(...c)||1;return c.map(v=>v/n);}
+function score(c:number[],pc:number[]){return pc.reduce((s,p)=>s+c[p],0)/Math.sqrt(pc.length);}
+function proto(p:string,t:string,snr:number,ms:number){const c=chroma(mix(p,snr,ms));const T=chordPitches(t)!.pitchClasses;const s=score(c,T);let best=0;for(const q of TPL)best=Math.max(best,score(c,q.pc));return s>=best-0.02;}
+test('chords',()=>{const o:string[]=[];const chords=['C','D','E','F','G','A','Am','Bm','Dm','Em','E7','A7','D7','G7','Am7','Em7','C7M','D/F#'];
+ for(const [nm,fn] of [['ATUAL',run2],['PROTOTIPO',proto]] as any){
+ for(const snr of [40,25,15])for(const ms of [3,12,25]){let ok=0,inc=0,n=0;const per:string[]=[];for(const c of chords){let h=0;for(let k=0;k<10;k++){const r=fn(c,c,snr,ms);n++;if(r===true){ok++;h++}else if(r==='inc')inc++;}per.push(c+':'+h);}o.push(`${nm} acerto-ok snr${snr} rasgueado${ms}ms/corda aceito=${(100*ok/n).toFixed(0)}% inconclusivo=${(100*inc/n).toFixed(0)}% | ${per.join(' ')}`);}
+ for(const snr of [25]){let a=0,b=0;const conf:Record<string,number>={};for(const p of chords)for(const t of chords){const pp=chordPitches(p)!.pitchClasses,tp=chordPitches(t)!.pitchClasses;if(p===t||tp.every(q=>pp.includes(q)))continue;for(let k=0;k<2;k++){b++;if(fn(p,t,snr,8)===true){a++;conf[p+'>'+t]=(conf[p+'>'+t]||0)+1;}}}o.push(`${nm} falso-aceite snr${snr}: ${a}/${b} ${JSON.stringify(conf)}`);}}
+ require('fs').writeFileSync('../exp/chords.txt',o.join('\n')+'\n');});
+test('yin',()=>{const o:string[]=[];const strings:[string,number,number,number][]=[['B0 baixo',23,27,600],['E1 baixo',28,27,600],['E2',40,55,1400],['A2',45,55,1400],['D3',50,55,1400],['G3',55,55,1400],['B3',59,55,1400],['E4',64,55,1400],['D5 cav',74,200,1400],['E5 cav',76,200,1400]];
+ for(const [name,midi,lo,hi] of strings)for(const snr of [40,20,10]){const f=midiToFrequency(midi);const errs:number[]=[];let frames=0,none=0,oct=0;for(let r=0;r<4;r++){const x=pluck(f,1.5);let e=0;for(const v of x)e+=v*v;e=Math.sqrt(e/x.length);const nz=e*10**(-snr/20);const y=x.map(v=>0.3*(v+gauss()*nz));const an=new PitchAnalyzer({minFrequency:lo,maxFrequency:hi});for(let i=0;i<y.length;i+=2048){const fr=an.push(y.subarray(i,i+2048),RATE);if(!fr)continue;frames++;if(fr.frequency===null){none++;continue;}const c=centsBetween(fr.frequency,f);if(Math.abs(c)>100)oct++;else errs.push(Math.abs(c));}}
+ errs.sort((a,b)=>a-b);o.push(`${name} snr${snr}: frames ${frames} none ${none} gross ${oct} median|err| ${errs.length?errs[errs.length>>1].toFixed(2):'-'}c p95 ${errs.length?errs[Math.floor(errs.length*.95)].toFixed(2):'-'}c`);}
+ // KS tuning reference check
+ for(const [lo,hi,l] of [[27,1400,'chromatic'],[55,1400,'guitar'],[27,600,'bass']] as any){const an=new PitchAnalyzer({minFrequency:lo,maxFrequency:hi});const x=pluck(110,4).map(v=>v*0.4);let c=0;const t=performance.now();for(let i=0;i<x.length;i+=2048)if(an.push(x.subarray(i,i+2048),RATE))c++;const d=performance.now()-t;o.push(`cpu ${l}: ${(d/c).toFixed(2)} ms/analysis, ${c} analyses for 4s audio = ${(100*d/4000).toFixed(1)}% of one core (node, this container)`);}
+ require('fs').writeFileSync('../exp/yin.txt',o.join('\n'));});
