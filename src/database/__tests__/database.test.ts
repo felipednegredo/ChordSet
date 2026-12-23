@@ -114,6 +114,26 @@ describe('migrations', () => {
   });
 });
 
+describe('song list', () => {
+  it('finds songs by the lyrics and lists the recent ones, without counting as an edit', async () => {
+    const app = await openApp();
+    const { a, b } = await fill(app);
+    await app.songs.update(b.id, { ...input('B'), content: '[G]Can[D/F#]ção do violão' });
+    const edited = await app.songs.getById(b.id);
+    expect(await app.songs.list({ text: 'cancao do VIOLAO' })).toMatchObject([
+      { id: b.id, match: { line: 'Canção do violão', start: 0, end: 16 } },
+    ]);
+
+    expect(await app.songs.list({ filter: 'recent' })).toEqual([]);
+    await app.songs.markOpened(b.id);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await app.songs.markOpened(a.id);
+    expect((await app.songs.list({ filter: 'recent' })).map((song) => song.title)).toEqual(['A', 'B']);
+    expect(await app.songs.getById(b.id)).toEqual(edited);
+    expect((await app.songs.list({ filter: 'favorites' })).map((song) => song.title)).toContain('C');
+  });
+});
+
 describe('trash', () => {
   it('hides a deleted song and gives it back to its repertoires', async () => {
     const app = await openApp();

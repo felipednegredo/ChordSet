@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
@@ -14,7 +14,7 @@ import { useDiscardGuard } from '../../../hooks/useDiscardGuard';
 import { formatIsoDate, nextSunday, parseBrazilianDate, toIsoDate } from '../../../services/dates';
 import { spacing, useTheme } from '../../../theme';
 import type { RepertoireInput, SongSummary } from '../../../types';
-import { normalizeForSearch } from '../../../services/text';
+import { searchSongs } from '../../songs/songSearch';
 import { PickSongRow } from './PickSongRow';
 
 /** The form is one long page: past this, searching is faster than scrolling. */
@@ -38,10 +38,7 @@ export function RepertoireForm({
   const { colors } = useTheme();
   const [selected, setSelected] = useState<string[]>([]);
   const [search, setSearch] = useState('');
-  const query = normalizeForSearch(search);
-  const candidates = (library ?? []).filter((song) =>
-    normalizeForSearch(`${song.title} ${song.artist}`).includes(query),
-  );
+  const candidates = useMemo(() => searchSongs(library ?? [], { text: search }), [library, search]);
   const [name, setName] = useState(initialValue.name);
   const [dateText, setDateText] = useState(formatIsoDate(initialValue.date));
   const [errors, setErrors] = useState<{ name?: string; date?: string }>({});

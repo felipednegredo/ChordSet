@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { displayKey } from '../../chords';
 import { KeyBadge } from './KeyBadge';
+import { MatchLine } from './MatchLine';
 import { SongTape } from './SongTape';
 import { AppText, IconButton } from '../../../components';
 import { spacing, useTheme } from '../../../theme';
@@ -26,7 +27,7 @@ export const SongListItem = memo(function SongListItem({
       <Pressable
         onPress={() => onPress(song)}
         accessibilityRole="button"
-        accessibilityLabel={`${song.title}${song.artist ? `, ${song.artist}` : ''}, tom ${key}${song.capo ? `, capo ${song.capo}` : ''}`}
+        accessibilityLabel={`${song.title}${song.artist ? `, ${song.artist}` : ''}, tom ${key}${song.capo ? `, capo ${song.capo}` : ''}${song.match ? `. Na letra: ${song.match.line}` : ''}`}
         style={({ pressed }) => [styles.main, pressed && { backgroundColor: colors.raised }]}
       >
         <KeyBadge musicalKey={key} capo={song.capo} />
@@ -34,7 +35,9 @@ export const SongListItem = memo(function SongListItem({
           <AppText variant="bodyStrong" numberOfLines={2}>
             {song.title}
           </AppText>
-          {song.artist ? (
+          {song.match ? (
+            <MatchLine match={song.match} />
+          ) : song.artist ? (
             <AppText variant="caption" color="textMuted" numberOfLines={1}>
               {song.artist}
             </AppText>

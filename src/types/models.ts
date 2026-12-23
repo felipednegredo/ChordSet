@@ -22,7 +22,18 @@ export interface Song {
   updatedAt: string;
 }
 
-export type SongSummary = Omit<Song, 'rhythm' | 'tempo' | 'sourceUrl'>;
+/** Where a search found the song, when it was not by title or artist. */
+export interface SongMatch {
+  /** Line of the lyrics, without chords. */
+  line: string;
+  /** Part of `line` that was searched for. */
+  start: number;
+  end: number;
+}
+
+export interface SongSummary extends Omit<Song, 'rhythm' | 'tempo' | 'sourceUrl'> {
+  match?: SongMatch;
+}
 
 export interface SongInput {
   title: string;
@@ -46,12 +57,15 @@ export interface DeletedItem {
   deletedAt: string;
 }
 
-export type SongSearchField = 'all' | 'title' | 'artist';
+export type SongSearchField = 'all' | 'title' | 'artist' | 'lyrics' | 'chords';
+
+/** `recent`: only songs that were opened, the last one first. */
+export type SongFilter = 'all' | 'favorites' | 'recent';
 
 export interface SongQuery {
   text?: string;
   field?: SongSearchField;
-  favoritesOnly?: boolean;
+  filter?: SongFilter;
 }
 
 export interface Repertoire {

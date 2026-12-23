@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { Alert } from 'react-native';
 
 import { useRepositories } from '../../../database/useRepositories';
@@ -43,6 +43,11 @@ export function useSongViewer(songId: string, entryId?: string) {
   const entry = data?.entry ?? null;
   const soundingKey = (entry ? entry.key : null) ?? song?.currentKey ?? 'C';
   const capo = (entry ? entry.capo : null) ?? song?.capo ?? 0;
+
+  const openedId = song?.id;
+  useEffect(() => {
+    if (openedId) songs.markOpened(openedId).catch((error) => logError('markOpened', error));
+  }, [openedId, songs]);
 
   /** Optimistically applies the change, then persists it in the right place. */
   const update = useCallback(

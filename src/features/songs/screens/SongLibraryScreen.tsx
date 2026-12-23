@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, FlatList, StyleSheet, View } from 'react-native';
+import { Alert, FlatList, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
   AppText,
@@ -12,31 +12,35 @@ import {
   Screen,
   ScreenHeader,
   SearchField,
-  SegmentedControl,
 } from '../../../components';
 import { useRepositories } from '../../../database/useRepositories';
 import { useAsyncResource } from '../../../hooks/useAsyncResource';
 import { useDebouncedValue } from '../../../hooks/useDebouncedValue';
 import { logError, toUserMessage } from '../../../services/errors';
 import { spacing } from '../../../theme';
-import type { SongSearchField, SongSummary } from '../../../types';
+import type { SongFilter, SongSearchField, SongSummary } from '../../../types';
 import { BackupReminder } from '../../backup/components/BackupReminder';
 import { UndoDeleteBar } from '../../backup/components/UndoDeleteBar';
 import { SongListItem } from '../components/SongListItem';
+
+const FIELDS: { value: SongSearchField; label: string }[] = [
+  { value: 'all', label: 'Tudo' },
+  { value: 'title', label: 'Título' },
+  { value: 'artist', label: 'Artista' },
+  { value: 'lyrics', label: 'Letra' },
+  { value: 'chords', label: 'Acordes' },
+];
 
 export function SongLibraryScreen() {
   const router = useRouter();
   const { songs } = useRepositories();
   const [text, setText] = useState('');
   const [field, setField] = useState<SongSearchField>('all');
-  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [filter, setFilter] = useState<SongFilter>('all');
   const query = useDebouncedValue(text, 150);
 
   const { data, loading, error, reload } = useAsyncResource(
-    useCallback(
-      () => songs.list({ text: query, field, favoritesOnly }),
-      [songs, query, field, favoritesOnly],
-    ),
+    useCallback(() => songs.list({ text: query, field, filter }), [songs, query, field, filter]),
   );
 
   const openSong = useCallback(
@@ -64,24 +68,34 @@ export function SongLibraryScreen() {
           icon="search"
           title="Nenhuma cifra encontrada"
           message={
-            favoritesOnly
-              ? `A busca por “${text}” está limitada às favoritas.`
-              : `Nenhuma cifra corresponde a “${text}”.`
+            field === 'chords'
+              ? `Nenhuma cifra tem todos estes acordes: “${text}”.`
+              : filter === 'all'
+                ? `Nenhuma cifra corresponde a “${text}”.`
+                : `A busca por “${text}” está limitada às ${filter === 'favorites' ? 'favoritas' : 'recentes'}.`
           }
           actionLabel="Limpar filtros"
           onAction={() => {
             setText('');
             setField('all');
-            setFavoritesOnly(false);
+            setFilter('all');
           }}
         />
       );
-    if (favoritesOnly)
+    if (filter === 'favorites')
       return (
         <EmptyState
           icon="star-outline"
           title="Nenhuma favorita ainda"
           message="Toque na estrela de uma música para encontrá-la rápido aqui."
+        />
+      );
+    if (filter === 'recent')
+      return (
+        <EmptyState
+          icon="time-outline"
+          title="Nada aberto ainda"
+          message="As cifras que você abrir aparecem aqui, da última para a primeira."
         />
       );
     return (
@@ -118,26 +132,43 @@ export function SongLibraryScreen() {
           }
         />
         <BackupReminder />
-        <SearchField value={text} onChangeText={setText} placeholder="Buscar por título ou artista" />
+        <SearchField value={text} onChangeText={setText} placeholder="Título, artista ou letra" />
         <View style={styles.filters}>
-          <Chip label="Todas" selected={!favoritesOnly} onPress={() => setFavoritesOnly(false)} />
+          <Chip label="Todas" selected={filter === 'all'} onPress={() => setFilter('all')} />
           <Chip
             label="Favoritas"
             icon="star"
-            selected={favoritesOnly}
-            onPress={() => setFavoritesOnly(true)}
+            selected={filter === 'favorites'}
+            onPress={() => setFilter('favorites')}
+          />
+          <Chip
+            label="Recentes"
+            icon="time-outline"
+            selected={filter === 'recent'}
+            onPress={() => setFilter('recent')}
           />
         </View>
         {text ? (
-          <SegmentedControl<SongSearchField>
-            options={[
-              { value: 'all', label: 'Tudo' },
-              { value: 'title', label: 'Título' },
-              { value: 'artist', label: 'Artista' },
-            ]}
-            value={field}
-            onChange={setField}
-          />
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            style={styles.bleed}
+            contentContainerStyle={styles.fields}
+            accessibilityLabel="Onde buscar"
+          >
+            {FIELDS.map(({ value, label }) => (
+              <Chip
+                key={value}
+                label={label}
+                selected={field === value}
+                onPress={() => setField(value)}
+                accessibilityLabel={
+                  value === 'all' ? 'Buscar em tudo' : `Buscar só por ${label.toLowerCase()}`
+                }
+              />
+            ))}
+          </ScrollView>
         ) : null}
         {data ? (
           <AppText variant="caption" color="textMuted" accessibilityLiveRegion="polite">
@@ -175,7 +206,9 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
     gap: spacing.md,
   },
-  filters: { flexDirection: 'row', gap: spacing.sm },
+  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  bleed: { marginHorizontal: -spacing.lg },
+  fields: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   list: { paddingBottom: spacing.xxl },
   emptyList: { flexGrow: 1 },
 });

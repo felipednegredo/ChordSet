@@ -6,6 +6,7 @@ import { radius, spacing, useTheme } from '../../../theme';
 import type { SongSummary } from '../../../types';
 import { displayKey } from '../../chords';
 import { KeyBadge } from '../../songs/components/KeyBadge';
+import { MatchLine } from '../../songs/components/MatchLine';
 
 export interface PickSongRowProps {
   song: SongSummary;
@@ -39,7 +40,9 @@ export const PickSongRow = memo(function PickSongRow({ song, order, included, on
         <AppText variant="bodyStrong" numberOfLines={2}>
           {song.title}
         </AppText>
-        {song.artist || included ? (
+        {song.match && !included ? (
+          <MatchLine match={song.match} />
+        ) : song.artist || included ? (
           <AppText variant="caption" color="textMuted" numberOfLines={1}>
             {[included && 'Já está no repertório', song.artist].filter(Boolean).join(', ')}
           </AppText>

@@ -31,6 +31,8 @@ export interface SongRepository extends TrashActions {
   create(input: SongInput): Promise<Song>;
   update(id: string, input: SongInput): Promise<Song>;
   setFavorite(id: string, favorite: boolean): Promise<void>;
+  /** Puts the song on top of the recent ones. Not an edit: `updatedAt` stays. */
+  markOpened(id: string): Promise<void>;
   setCurrentKey(id: string, key: string): Promise<void>;
   setCapo(id: string, capo: number): Promise<void>;
   setRhythm(id: string, rhythm: string, tempo: number | null): Promise<void>;
