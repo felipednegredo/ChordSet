@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Política de privacidade do ChordSet</title>
+    <style>
+      :root {
+        --bg: #fbfcfd;
+        --text: #14161a;
+        --muted: #535b67;
+        --line: #d3d9e0;
+        --accent: #8a4a00;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f1115;
+          --text: #f3f1ec;
+          --muted: #a3a9b6;
+          --line: #2b303b;
+          --accent: #f2b544;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font:
+          1.0625rem/1.6 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 2.5rem 1.25rem 4rem;
+      }
+      h1 {
+        font-size: 2rem;
+        line-height: 1.2;
+        margin: 0;
+      }
+      h2 {
+        font-size: 1.25rem;
+        margin: 2.25rem 0 0.5rem;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      a {
+        color: var(--accent);
+      }
+      .table {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        text-align: left;
+        vertical-align: top;
+        padding: 0.6rem 0.75rem 0.6rem 0;
+        border-bottom: 1px solid var(--line);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Política de privacidade do ChordSet</h1>
+      <p class="muted">Vale a partir de 23 de dezembro de 2026.</p>
+
+      <p>
+        O ChordSet é um aplicativo de cifras, repertórios e afinador. Ele não tem cadastro, anúncios nem
+        servidor próprio: o desenvolvedor não recebe suas cifras, seus repertórios, suas fotos nem o som do
+        microfone.
+      </p>
+
+      <h2>O que o aplicativo acessa</h2>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Acesso</th>
+              <th scope="col">Para quê</th>
+              <th scope="col">O que acontece com os dados</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Microfone</td>
+              <td>Afinador e treinos de ritmo e de acordes</td>
+              <td>O som é analisado no aparelho, na hora. Não é gravado nem enviado.</td>
+            </tr>
+            <tr>
+              <td>Câmera e fotos</td>
+              <td>Ler uma cifra em papel</td>
+              <td>O texto é reconhecido no aparelho. As imagens não são enviadas.</td>
+            </tr>
+            <tr>
+              <td>Internet</td>
+              <td>Importar uma cifra do endereço que você informar</td>
+              <td>
+                O aplicativo abre essa página diretamente. O site recebe seu endereço IP e a identificação do
+                aplicativo, como em qualquer visita.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        O microfone e a câmera só são usados depois que você permite. Você pode retirar a permissão nos
+        ajustes do Android, e o restante do aplicativo continua funcionando.
+      </p>
+
+      <h2>Dados técnicos enviados ao Google</h2>
+      <p>
+        A leitura de fotos usa o ML Kit, uma biblioteca do Google. Ela não envia as imagens nem o texto lido,
+        mas envia ao Google dados de diagnóstico e de uso da própria biblioteca: modelo e versão do aparelho,
+        versão do aplicativo, identificadores da instalação, desempenho e códigos de erro. O envio é
+        criptografado. O desenvolvedor do ChordSet não recebe esses dados. Veja os
+        <a href="https://developers.google.com/ml-kit/terms">termos e a privacidade do ML Kit</a>.
+      </p>
+
+      <h2>Onde ficam suas cifras</h2>
+      <p>
+        Cifras, repertórios e ajustes ficam no armazenamento do aplicativo, no seu aparelho. Eles só saem dele
+        nestes casos:
+      </p>
+      <ul>
+        <li>você salva uma cópia de segurança na pasta que escolher;</li>
+        <li>você compartilha um repertório com outra pessoa;</li>
+        <li>
+          o backup do Android está ligado no aparelho, e o sistema guarda os dados dos aplicativos na sua
+          conta Google. Esse backup é controlado por você, nos ajustes do Android.
+        </li>
+      </ul>
+
+      <h2>Por quanto tempo e como excluir</h2>
+      <p>
+        O que você exclui fica 30 dias na lixeira do aplicativo e depois é apagado. Para apagar tudo, limpe os
+        dados do ChordSet nos ajustes do Android ou desinstale o aplicativo. Cópias que você salvou,
+        compartilhou ou guardou no backup do Android precisam ser apagadas onde estão.
+      </p>
+
+      <h2>Crianças</h2>
+      <p>O ChordSet não é dirigido a crianças e não pede dados pessoais a ninguém.</p>
+
+      <h2>Mudanças e contato</h2>
+      <p>
+        Se esta política mudar, a nova versão aparece nesta página com a nova data. O contato para dúvidas
+        sobre privacidade é o e-mail do desenvolvedor, na página do ChordSet no Google Play, ou o
+        <a href="https://github.com/felipednegredo/ChordSet/issues">canal público do projeto no GitHub</a>.
+        Não publique dados pessoais no canal público.
+      </p>
+    </main>
+  </body>
+</html>

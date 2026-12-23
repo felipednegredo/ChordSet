@@ -1,6 +1,6 @@
 # ChordSet
 
-Aplicativo para músicos: **cifras**, **repertórios (setlists)** e **afinador**, pensado para ensaios, cultos e apresentações. Funciona offline (a internet só é usada para importar uma cifra a partir de um link); os dados ficam no aparelho.
+Aplicativo para músicos: **cifras**, **repertórios (setlists)** e **afinador**, pensado para ensaios, cultos e apresentações. Funciona offline: a internet só é usada para importar uma cifra a partir de um link e pelo diagnóstico do ML Kit, que lê as fotos. As cifras ficam no aparelho ([política de privacidade](site/privacidade/index.html)).
 
 - **Cifras** — biblioteca local com busca por título, artista, verso ou acordes, favoritas, recentes, transposição (maior/menor, sustenidos, bemóis, sétimas, baixo invertido), capo, tamanho de fonte, mostrar/esconder acordes, rolagem automática com velocidade ajustável e leitura com controles ocultos (toque na cifra).
 - **Harmonia** — sugestão de casa do capo com menos pestanas, cifra em graus (`1 5/7 6m7`), diagramas para violão, ukulele e cavaquinho e dicionário de acordes, que mostra em quais das suas cifras cada acorde aparece.
@@ -74,6 +74,7 @@ Para testar rapidamente no **Expo Go** (SDK 57): `npm run start:go` e escaneie o
 | `npm run validate`                                                     | typecheck + lint + prettier + testes (o mesmo que o CI)             |
 | `npm run prebuild:android`                                             | Gera a pasta `android/` a partir do `app.json`                      |
 | `npm run android:apk`                                                  | Prebuild + `./gradlew assembleRelease` (APK local)                  |
+| `npm run android:aab`                                                  | Prebuild + `./gradlew bundleRelease` (AAB local)                    |
 | `npm run android:apk:debug`                                            | Prebuild + `./gradlew assembleDebug`                                |
 | `npm run eas:build:dev` / `eas:build:preview` / `eas:build:production` | EAS Build na nuvem                                                  |
 | `npm run eas:build:local`                                              | EAS Build do perfil preview na sua máquina                          |
@@ -113,7 +114,8 @@ src/
 plugins/withAndroidReleaseSigning.js   # config plugin: assinatura release opcional via env
 plugins/withAndroidVersionCode.js      # config plugin: versionCode vindo da CI
 .github/workflows/ci.yml               # verificações em PR e na branch padrão
-.github/workflows/android-build.yml    # APK
+.github/workflows/android-build.yml    # APK e AAB
+.github/workflows/pages.yml            # publica site/ (política de privacidade)
 eas.json                               # perfis development / preview / production
 ```
 
@@ -176,7 +178,8 @@ Perfis em `eas.json`:
 
 ## Build de produção
 
-- **Play Store (recomendado)**: `npm run eas:build:production` gera um `.aab`; o EAS gerencia a chave de assinatura. Envie com `npx eas-cli submit -p android`.
+- **Play Store (recomendado)**: **Actions → Android Build** com tipo `bundle` gera o `.aab` assinado com a sua chave. Passo a passo, ficha da loja e declarações em [docs/play-store](docs/play-store/README.md).
+- **Play Store pelo EAS**: `npm run eas:build:production` gera um `.aab`; o EAS gerencia a chave de assinatura. Envie com `npx eas-cli submit -p android`.
 - **APK assinado com sua chave (Gradle/CI)**: crie uma keystore uma vez e configure os secrets abaixo; o plugin `plugins/withAndroidReleaseSigning.js` passa a usá-la automaticamente no `assembleRelease`.
 
 ```bash
@@ -193,11 +196,12 @@ Antes de publicar, atualize `expo.version` no `app.json`. O `versionCode` cresce
 
 `ci.yml` faz as verificações rápidas. `android-build.yml` gera o APK e reaproveita as mesmas verificações.
 
-| Gatilho                              | O que acontece                                                                                  |
-| ------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| pull request e push na branch padrão | `ci.yml`: verificações                                                                          |
-| `workflow_dispatch` (manual)         | `android-build.yml`: escolha `method` (`gradle`/`eas`), `build_type` (`release`/`debug`) e ABIs |
-| tag `v*`                             | `android-build.yml`: verificações + APK assinado com a sua chave + anexo na GitHub Release      |
+| Gatilho                              | O que acontece                                                                                           |
+| ------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| pull request e push na branch padrão | `ci.yml`: verificações                                                                                   |
+| `workflow_dispatch` (manual)         | `android-build.yml`: escolha `method` (`gradle`/`eas`), `build_type` (`release`/`debug`/`bundle`) e ABIs |
+| push em `site/`                      | `pages.yml`: publica a política de privacidade no GitHub Pages                                           |
+| tag `v*`                             | `android-build.yml`: verificações + APK e AAB assinados com a sua chave; o APK vai para a GitHub Release |
 
 Jobs:
 
@@ -214,7 +218,7 @@ Configure em **GitHub → Settings → Secrets and variables → Actions → New
 | Secret                      | Obrigatório?           | Uso                                                                                |
 | --------------------------- | ---------------------- | ---------------------------------------------------------------------------------- |
 | `EXPO_TOKEN`                | só para `method = eas` | Token de acesso da Expo (expo.dev → Account settings → Access tokens)              |
-| `ANDROID_KEYSTORE_BASE64`   | só para tags `v*`      | Keystore de upload em base64; sem ele o APK manual é assinado com a chave de debug |
+| `ANDROID_KEYSTORE_BASE64`   | tags `v*` e `bundle`   | Keystore de upload em base64; sem ele o APK manual é assinado com a chave de debug |
 | `ANDROID_KEYSTORE_PASSWORD` | com a keystore         | Senha da keystore                                                                  |
 | `ANDROID_KEY_ALIAS`         | com a keystore         | Alias da chave (ex.: `chordset`)                                                   |
 | `ANDROID_KEY_PASSWORD`      | com a keystore         | Senha da chave                                                                     |

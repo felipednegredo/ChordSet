@@ -1,0 +1,39 @@
+name: Site
+
+# Publishes only the site/ folder (the privacy policy) on GitHub Pages.
+# Needs Settings → Pages → Source = GitHub Actions; until then pushes are skipped.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/chordset-musicians-app-27b9dh]
+    paths: ['site/**', '.github/workflows/pages.yml']
+
+concurrency:
+  group: pages
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    name: Publicar site
+    if: github.event_name == 'workflow_dispatch' || github.event.repository.has_pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

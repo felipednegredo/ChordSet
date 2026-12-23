@@ -1,13 +1,26 @@
 import Constants from 'expo-constants';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
 
 import { AppText, Button, MAX_CONTENT_WIDTH, SegmentedControl, Stepper, SwitchRow } from '../../components';
+import { logError } from '../../services/errors';
 import { fonts, spacing, useTheme } from '../../theme';
 import { BackupSection } from '../backup/components/BackupSection';
 import { CHORD_INSTRUMENTS, type ChordInstrumentId } from '../chords/diagrams';
 import { DEFAULT_A4, MAX_A4, MIN_A4 } from '../tuner/frequency';
 import { DEFAULT_SETTINGS, FONT_SIZE_RANGE, type ThemeMode } from './settings';
 import { useSettings } from './SettingsProvider';
+
+/** Also given to Google Play. The page is `site/privacidade/index.html`. */
+const PRIVACY_POLICY_URL = 'https://felipednegredo.github.io/ChordSet/privacidade/';
+
+async function openPrivacyPolicy() {
+  try {
+    await Linking.openURL(PRIVACY_POLICY_URL);
+  } catch (error) {
+    logError('openPrivacyPolicy', error);
+    Alert.alert('Não foi possível abrir o navegador', `A política está em ${PRIVACY_POLICY_URL}`);
+  }
+}
 
 export function SettingsScreen() {
   const { colors } = useTheme();
@@ -108,10 +121,15 @@ export function SettingsScreen() {
       </Section>
 
       <Button label="Restaurar ajustes padrão" variant="secondary" onPress={confirmReset} />
+      <Button
+        label="Política de privacidade"
+        icon="open-outline"
+        variant="ghost"
+        onPress={() => void openPrivacyPolicy()}
+      />
 
       <AppText variant="caption" color="textMuted" align="center">
-        ChordSet {version}. Funciona sem internet, que só é usada para importar cifras. Seus dados ficam neste
-        aparelho.
+        ChordSet {version}. Funciona sem internet. Suas cifras não passam por nenhum servidor do ChordSet.
       </AppText>
     </ScrollView>
   );
