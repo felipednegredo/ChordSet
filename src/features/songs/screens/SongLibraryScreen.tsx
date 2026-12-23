@@ -117,6 +117,11 @@ export function SongLibraryScreen() {
           actions={
             <>
               <IconButton
+                icon="book-outline"
+                onPress={() => router.push('/chords')}
+                accessibilityLabel="Dicionário de acordes"
+              />
+              <IconButton
                 icon="settings-outline"
                 onPress={() => router.push('/settings')}
                 accessibilityLabel="Ajustes"

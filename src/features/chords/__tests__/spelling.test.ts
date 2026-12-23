@@ -1,6 +1,14 @@
 import { parseChordSheet } from '../parser';
 import { collectChords, transposeSheet } from '../sheet';
-import { canonicalKey, displayKey, MAJOR_KEYS, MINOR_KEYS, moveKey, spellChord } from '../spelling';
+import {
+  canonicalKey,
+  chordNotes,
+  displayKey,
+  MAJOR_KEYS,
+  MINOR_KEYS,
+  moveKey,
+  spellChord,
+} from '../spelling';
 import { computePlaybackDisplay } from '../../songs/playback';
 import { chordPitches } from '../harmony';
 import { mod12, noteToSemitone } from '../notes';
@@ -100,5 +108,23 @@ describe('keys shown to the person', () => {
   it('uses the shapes with a capo', () => {
     expect(inKey('G F C', 'G', 'Bb', 3)).toBe('G F C');
     expect(inKey('G F C', 'G', 'F', 0)).toBe('F Eb Bb');
+  });
+});
+
+describe('chordNotes', () => {
+  it.each([
+    ['C', 'C E G'],
+    ['Db', 'Db F Ab'],
+    ['C#m7', 'C# E G# B'],
+    ['F#7M', 'F# A# C# E#'],
+    ['Bm7(b5)', 'B D F A'],
+    ['C°', 'C Eb Gb A'],
+    ['C+', 'C E G#'],
+    ['D/F#', 'F# D A'],
+    ['C/Bb', 'Bb C E G'],
+    ['G7(9)', 'G B D F A'],
+    ['N.C.', ''],
+  ])('%s → %s', (symbol, notes) => {
+    expect(chordNotes(symbol).join(' ')).toBe(notes);
   });
 });

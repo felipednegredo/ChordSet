@@ -12,7 +12,8 @@ import type { SongSummary } from '../../../types';
 export interface SongListItemProps {
   song: SongSummary;
   onPress: (song: SongSummary) => void;
-  onToggleFavorite: (song: SongSummary) => void;
+  /** Without it, the row has no star. */
+  onToggleFavorite?: (song: SongSummary) => void;
 }
 
 export const SongListItem = memo(function SongListItem({
@@ -45,12 +46,14 @@ export const SongListItem = memo(function SongListItem({
           <SongTape content={song.content} />
         </View>
       </Pressable>
-      <IconButton
-        icon={song.favorite ? 'star' : 'star-outline'}
-        color={song.favorite ? colors.chord : colors.textMuted}
-        onPress={() => onToggleFavorite(song)}
-        accessibilityLabel={`${song.favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}: ${song.title}`}
-      />
+      {onToggleFavorite ? (
+        <IconButton
+          icon={song.favorite ? 'star' : 'star-outline'}
+          color={song.favorite ? colors.chord : colors.textMuted}
+          onPress={() => onToggleFavorite(song)}
+          accessibilityLabel={`${song.favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}: ${song.title}`}
+        />
+      ) : null}
     </View>
   );
 });

@@ -35,8 +35,13 @@ export const lyricWidth = (text: string) => measure(text, LYRIC);
  * runs over the words after it, so "Em7" on "Eu" leaves no hole in the lyrics;
  * space is added only where it would touch the next chord or go past the end of
  * its word by more than `overhang` (the margin, if the line breaks there).
+ * `label` gives the text shown for a chord.
  */
-export function chordSpacing(words: DisplayToken[][], overhang: number): number[][] {
+export function chordSpacing(
+  words: DisplayToken[][],
+  overhang: number,
+  label: (chord: string) => string = chordText,
+): number[][] {
   const spacing = words.map((word) => word.map(() => 0));
   const tokens = words.flatMap((word, w) => word.map((token, t) => ({ token, w, t })));
   /** What is left of the last chord and its gap after the current position. */
@@ -45,7 +50,7 @@ export function chordSpacing(words: DisplayToken[][], overhang: number): number[
   tokens.forEach(({ token, w, t }, index) => {
     if (token.chord !== null) {
       if (index > 0 && pending > 0) spacing[tokens[index - 1].w][tokens[index - 1].t] += pending;
-      pending = chordWidth(chordText(token.chord)) + CHORD_GAP;
+      pending = chordWidth(label(token.chord)) + CHORD_GAP;
     }
     pending -= lyricWidth(token.text);
     const excess = pending - CHORD_GAP - overhang;

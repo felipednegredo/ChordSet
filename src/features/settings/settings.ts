@@ -25,6 +25,8 @@ export interface AppSettings {
   showDiagrams: boolean;
   /** Replace extended chords (Am7(9), G7M) with basic ones (Am, G). */
   simplifyChords: boolean;
+  /** Write chords as degrees of the key (1 5/7 6m7) instead of notes. */
+  showDegrees: boolean;
 }
 
 export const FONT_SIZE_RANGE = { min: 14, max: 40, step: 2 } as const;
@@ -42,6 +44,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   leftHanded: false,
   showDiagrams: false,
   simplifyChords: false,
+  showDegrees: false,
 };
 
 function bool(value: unknown, fallback: boolean): boolean {
@@ -88,5 +91,6 @@ export function sanitizeSettings(raw: unknown): AppSettings {
     leftHanded: bool(value.leftHanded, DEFAULT_SETTINGS.leftHanded),
     showDiagrams: bool(value.showDiagrams, DEFAULT_SETTINGS.showDiagrams),
     simplifyChords: bool(value.simplifyChords, DEFAULT_SETTINGS.simplifyChords),
+    showDegrees: bool(value.showDegrees, DEFAULT_SETTINGS.showDegrees),
   };
 }

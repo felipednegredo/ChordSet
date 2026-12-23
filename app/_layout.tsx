@@ -110,6 +110,7 @@ function AppStack() {
         options={{ title: 'Adicionar músicas', presentation: 'modal' }}
       />
       <Stack.Screen name="repertoire/entry" options={{ title: 'Ajustes da música', presentation: 'modal' }} />
+      <Stack.Screen name="chords" options={{ title: 'Acordes' }} />
       <Stack.Screen name="trash" options={{ title: 'Lixeira' }} />
       <Stack.Screen name="settings" options={{ title: 'Ajustes', presentation: 'modal' }} />
     </Stack>

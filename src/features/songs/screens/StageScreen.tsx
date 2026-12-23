@@ -58,6 +58,7 @@ function Stage() {
     soundingKey: viewer.soundingKey,
     capo: viewer.capo,
     simplifyChords: settings.simplifyChords,
+    showDegrees: settings.showDegrees,
   });
 
   // The back gesture is a stray touch too.
@@ -162,6 +163,7 @@ function Stage() {
             sheet={displayed.sheet}
             fontSize={settings.sheetFontSize}
             showChords
+            chordLabel={displayed.chordLabel}
             onChordPress={ignore}
             sectionRef={ignore}
           />

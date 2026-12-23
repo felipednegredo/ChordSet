@@ -6,5 +6,6 @@ export * from './sheet';
 export * from './spelling';
 export * from './transpose';
 export * from './types';
+export * from './degrees';
 export * from './diagrams';
 export * from './harmony';

@@ -24,6 +24,7 @@ import { RhythmPanel } from '../../rhythm/components/RhythmPanel';
 import { StrumPatternView } from '../../rhythm/components/StrumPatternView';
 import { parsePattern } from '../../rhythm/pattern';
 import { useSettings } from '../../settings/SettingsProvider';
+import { CapoAdvice } from '../components/CapoAdvice';
 import { ChordSheetView } from '../components/ChordSheetView';
 import { ChordCard, ChordStrip } from '../components/ChordStrip';
 import { SectionMap } from '../components/SectionMap';
@@ -58,11 +59,12 @@ export function SongViewerScreen() {
   const { song } = viewer;
   const soundingKey = displayKey(viewer.soundingKey, song?.originalKey);
   const originalKey = displayKey(song?.originalKey ?? '', song?.originalKey);
-  const { simplifyChords } = settings;
+  const { simplifyChords, showDegrees } = settings;
   const displayed = useDisplayedSheet(song, {
     soundingKey: viewer.soundingKey,
     capo: viewer.capo,
     simplifyChords,
+    showDegrees,
   });
   const transposed = displayed?.transposed ?? null;
   const visibleSheet = displayed?.sheet ?? null;
@@ -74,6 +76,7 @@ export function SongViewerScreen() {
     showChords,
     showDiagrams: settings.showDiagrams,
     simplifyChords,
+    showDegrees,
     leftHanded: settings.leftHanded,
     chordInstrument: settings.chordInstrument,
   };
@@ -193,7 +196,11 @@ export function SongViewerScreen() {
               </AppText>
             </View>
             {capoInfo ? <AppText color="textMuted">{capoInfo}</AppText> : null}
-            {entry ? <EntryNote note={entry.note} /> : null}
+            {entry?.note ? (
+              <View style={styles.note}>
+                <EntryNote note={entry.note} />
+              </View>
+            ) : null}
             {strumPattern && !compact ? (
               <View style={styles.rhythm}>
                 <AppText variant="caption" color="textMuted">
@@ -217,6 +224,7 @@ export function SongViewerScreen() {
             sheet={visibleSheet}
             fontSize={settings.sheetFontSize}
             showChords={showChords}
+            chordLabel={displayed.chordLabel}
             onChordPress={showChord}
             sectionRef={tracker.sectionRef}
           />
@@ -282,6 +290,16 @@ export function SongViewerScreen() {
             onResetKey={viewer.resetKey}
             capo={viewer.capo}
             onCapoChange={viewer.changeCapo}
+            capoAdvice={
+              <CapoAdvice
+                sheet={visibleSheet}
+                shapesKey={displayed.shapesKey}
+                soundingKey={viewer.soundingKey}
+                capo={viewer.capo}
+                instrument={settings.chordInstrument}
+                onChange={viewer.changeCapo}
+              />
+            }
             fontSize={settings.sheetFontSize}
             onFontSizeChange={(sheetFontSize) => updateSettings({ sheetFontSize })}
             view={viewOptions}
@@ -308,13 +326,22 @@ export function SongViewerScreen() {
                     }))
                   }
                 />
-                {compact ? null : (
-                  <IconButton
-                    icon="close"
-                    onPress={() => setPanel(null)}
-                    accessibilityLabel="Fechar diagrama"
+                <View style={styles.chordActions}>
+                  {compact ? null : (
+                    <IconButton
+                      icon="close"
+                      onPress={() => setPanel(null)}
+                      accessibilityLabel="Fechar diagrama"
+                    />
+                  )}
+                  <Button
+                    variant="ghost"
+                    label="Todas as formas"
+                    onPress={() =>
+                      router.push({ pathname: '/chords', params: { chord: selectedChord.chord } })
+                    }
                   />
-                )}
+                </View>
               </View>
             }
             sectionMap={
@@ -398,12 +425,14 @@ const styles = StyleSheet.create({
   titleLine: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   title: { flexShrink: 1 },
   artist: { flex: 1, flexShrink: 100, textAlign: 'right' },
+  note: { marginTop: spacing.xs },
   diagrams: { marginTop: spacing.md },
   rhythm: { gap: spacing.xs, marginTop: spacing.md, maxWidth: 480 },
   bottom: { width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' },
   setlistBar: { flexDirection: 'row', borderTopWidth: 1 },
   disabled: { opacity: 0.45 },
   chordPanel: { flexDirection: 'row', justifyContent: 'center', gap: spacing.sm },
+  chordActions: { alignItems: 'flex-start', justifyContent: 'space-between' },
   compactSetlistButton: { minHeight: 40 },
   setlistButton: {
     flex: 1,

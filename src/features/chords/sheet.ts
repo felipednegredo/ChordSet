@@ -81,16 +81,24 @@ export function splitLabelledSections(sheet: ChordSheet): ChordSheet {
   return { metadata: sheet.metadata, sections };
 }
 
-/** Distinct chords of a sheet, in order of first appearance (used for the diagram strip). */
-export function collectChords(sheet: ChordSheet): string[] {
-  const seen = new Set<string>();
+/** Chords of a sheet, in order of first appearance, with how many times each one is played. */
+export function countChords(sheet: ChordSheet): Map<string, number> {
+  const count = new Map<string, number>();
+  const add = (chord: string | null) => {
+    if (chord !== null && parseChord(chord)) count.set(chord, (count.get(chord) ?? 0) + 1);
+  };
   for (const section of sheet.sections) {
     for (const line of section.lines) {
-      if (line.kind === 'lyrics') line.segments.forEach((s) => s.chord !== null && seen.add(s.chord));
-      if (line.kind === 'chords') line.chords.forEach((c) => seen.add(c.chord));
+      if (line.kind === 'lyrics') line.segments.forEach((s) => add(s.chord));
+      if (line.kind === 'chords') line.chords.forEach((c) => add(c.chord));
     }
   }
-  return [...seen].filter((chord) => parseChord(chord) !== null);
+  return count;
+}
+
+/** Distinct chords of a sheet, in order of first appearance (used for the diagram strip). */
+export function collectChords(sheet: ChordSheet): string[] {
+  return [...countChords(sheet).keys()];
 }
 
 export interface DisplayToken {
