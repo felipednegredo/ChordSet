@@ -1,5 +1,6 @@
 import { parseChordSheet } from '../../chords';
 import {
+  cifraClubSearchUrl,
   cleanSheetText,
   decodeEntities,
   decodePage,
@@ -69,6 +70,20 @@ describe('normalizeImportUrl', () => {
 
   it('extracts the host', () => {
     expect(hostOf('https://m.cifraclub.com.br/a')).toBe('cifraclub.com.br');
+  });
+});
+
+describe('cifraClubSearchUrl', () => {
+  it.each([
+    ['Tempo Perdido', 'https://www.cifraclub.com.br/?q=Tempo%20Perdido'],
+    ['  Lanterna   dos\nAfogados ', 'https://www.cifraclub.com.br/?q=Lanterna%20dos%20Afogados'],
+    ['Só & Você? #1', 'https://www.cifraclub.com.br/?q=S%C3%B3%20%26%20Voc%C3%AA%3F%20%231'],
+  ])('%p', (input, expected) => {
+    expect(cifraClubSearchUrl(input)).toBe(expected);
+  });
+
+  it.each(['', '   '])('has nothing to open for %p', (input) => {
+    expect(cifraClubSearchUrl(input)).toBeNull();
   });
 });
 

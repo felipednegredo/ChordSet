@@ -67,6 +67,15 @@ export function hostOf(url: string): string {
   return (/^https?:\/\/([^/?#:]+)/i.exec(url)?.[1] ?? '').toLowerCase().replace(/^(www|m)\./, '');
 }
 
+/**
+ * Search page of Cifra Club, to be opened in the browser. The app never requests it: the person picks
+ * the song and the version there and shares the text. Null when there is nothing to search for.
+ */
+export function cifraClubSearchUrl(text: string): string | null {
+  const query = text.trim().replace(/\s+/g, ' ');
+  return query ? `https://www.cifraclub.com.br/?q=${encodeURIComponent(query)}` : null;
+}
+
 /** The accented letters of HTML, from their name: "atilde" of "a" is "ã". */
 const ACCENTS: Record<string, string> = {
   grave: '\u0300',
