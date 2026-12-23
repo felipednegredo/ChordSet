@@ -19,6 +19,7 @@ import { radius, spacing, TOUCH_TARGET, useTheme } from '../../../theme';
 import type { RepertoireEntry } from '../../../types';
 import { collectChords, displayKey } from '../../chords';
 import { LearnPanel } from '../../learn/LearnPanel';
+import { EntryNote } from '../../repertoires/components/EntryNote';
 import { RhythmPanel } from '../../rhythm/components/RhythmPanel';
 import { StrumPatternView } from '../../rhythm/components/StrumPatternView';
 import { parsePattern } from '../../rhythm/pattern';
@@ -192,6 +193,7 @@ export function SongViewerScreen() {
               </AppText>
             </View>
             {capoInfo ? <AppText color="textMuted">{capoInfo}</AppText> : null}
+            {entry ? <EntryNote note={entry.note} /> : null}
             {strumPattern && !compact ? (
               <View style={styles.rhythm}>
                 <AppText variant="caption" color="textMuted">

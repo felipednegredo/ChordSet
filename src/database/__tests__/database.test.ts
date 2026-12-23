@@ -188,6 +188,34 @@ describe('trash', () => {
   });
 });
 
+describe('repertoire', () => {
+  it('is copied with its order, keys, capos and notes', async () => {
+    const app = await openApp();
+    const { b, c, set } = await fill(app);
+    const [, second] = await app.repertoires.listEntries(set.id);
+    await app.repertoires.updateEntryOverrides(second.id, { note: 'Só voz' });
+    await app.songs.remove(c.id);
+    const original = await app.repertoires.listEntries(set.id);
+    const library = await app.songs.getById(b.id);
+
+    const copy = await app.repertoires.duplicate(set.id, { name: 'Culto 2', date: null });
+    const copied = await app.repertoires.listEntries(copy.id);
+    // A song in the trash would come back only to one of the lists.
+    expect(
+      copied.map(({ song, position, key, capo, note }) => [song.title, position, key, capo, note]),
+    ).toEqual([
+      ['A', 0, null, null, ''],
+      ['B', 1, 'Eb', 1, 'Só voz'],
+      ['A', 2, null, null, ''],
+    ]);
+
+    await app.repertoires.updateEntryOverrides(copied[1].id, { key: 'D', note: '' });
+    expect(await app.repertoires.listEntries(set.id)).toEqual(original);
+    expect(await app.songs.getById(b.id)).toEqual(library);
+    await expect(app.repertoires.duplicate('?', { name: 'X', date: null })).rejects.toThrow();
+  });
+});
+
 describe('backup', () => {
   it('gives back the same library after reinstalling', async () => {
     const app = await openApp();

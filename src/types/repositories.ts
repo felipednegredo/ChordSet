@@ -45,6 +45,8 @@ export interface RepertoireRepository extends TrashActions {
   getById(id: string): Promise<Repertoire | null>;
   create(input: RepertoireInput): Promise<Repertoire>;
   update(id: string, input: RepertoireInput): Promise<Repertoire>;
+  /** New repertoire with the same songs, in the same order, with their keys, capos and notes. */
+  duplicate(id: string, input: RepertoireInput): Promise<Repertoire>;
   /** Creates the repertoire and its songs together: either everything is saved or nothing is. */
   importShared(input: RepertoireImport): Promise<Repertoire>;
 

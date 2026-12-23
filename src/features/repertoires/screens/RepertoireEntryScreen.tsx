@@ -1,5 +1,5 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
@@ -11,16 +11,19 @@ import {
   LoadingView,
   MAX_CONTENT_WIDTH,
   Stepper,
+  TextField,
 } from '../../../components';
 import { useRepositories } from '../../../database/useRepositories';
 import { useAsyncResource } from '../../../hooks/useAsyncResource';
+import { useDiscardGuard } from '../../../hooks/useDiscardGuard';
 import { logError, toUserMessage } from '../../../services/errors';
 import { spacing } from '../../../theme';
 import type { RepertoireEntry } from '../../../types';
 import { clampCapo, displayKey, MAX_CAPO } from '../../chords';
+import { MAX_NOTE_LENGTH } from '../repertoireRepository';
 
 /**
- * Key and capo for one song inside one repertoire. `null` means "use the
+ * Key, capo and note for one song inside one repertoire. `null` means "use the
  * library value", so changing the song in the library is still reflected here.
  */
 export function RepertoireEntryScreen() {
@@ -40,14 +43,20 @@ function EntryEditor({ entry }: { entry: RepertoireEntry }) {
   const { repertoires } = useRepositories();
   const [key, setKey] = useState<string | null>(entry.key);
   const [capo, setCapo] = useState<number | null>(entry.capo);
+  const [note, setNote] = useState(entry.note);
   const [saving, setSaving] = useState(false);
+
+  const leaving = useRef(false);
+  const dirty = key !== entry.key || capo !== entry.capo || note.trim() !== entry.note;
+  useDiscardGuard(dirty, () => leaving.current);
 
   const effectiveCapo = capo ?? entry.song.capo;
 
   const save = async () => {
     setSaving(true);
     try {
-      await repertoires.updateEntryOverrides(entry.id, { key, capo });
+      await repertoires.updateEntryOverrides(entry.id, { key, capo, note });
+      leaving.current = true;
       router.back();
     } catch (error) {
       logError('updateEntryOverrides', error);
@@ -66,6 +75,7 @@ function EntryEditor({ entry }: { entry: RepertoireEntry }) {
         onPress: async () => {
           try {
             await repertoires.removeEntry(entry.id);
+            leaving.current = true;
             router.back();
           } catch (error) {
             logError('removeEntry', error);
@@ -77,7 +87,7 @@ function EntryEditor({ entry }: { entry: RepertoireEntry }) {
   };
 
   return (
-    <ScrollView contentContainerStyle={styles.content}>
+    <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <View style={styles.group}>
         <AppText variant="title">{entry.song.title}</AppText>
         <AppText color="textMuted">
@@ -119,6 +129,17 @@ function EntryEditor({ entry }: { entry: RepertoireEntry }) {
         ) : null}
       </View>
 
+      <TextField
+        label="Nota para tocar"
+        value={note}
+        onChangeText={setNote}
+        placeholder="Ex.: entrar só com voz"
+        hint="Aparece na cifra e no palco. Vai junto quando você compartilha o repertório."
+        maxLength={MAX_NOTE_LENGTH}
+        multiline
+        style={styles.note}
+      />
+
       <AppText variant="caption" color="textMuted">
         Esses ajustes valem só para este repertório. A cifra na biblioteca não muda.
       </AppText>
@@ -139,5 +160,6 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xxxl,
   },
   group: { gap: spacing.sm },
+  note: { minHeight: 80, fontSize: 17 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
 });

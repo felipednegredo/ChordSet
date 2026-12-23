@@ -93,6 +93,37 @@ export function createRepertoireRepository(db: SQLiteDatabase): RepertoireReposi
       return updated;
     },
 
+    async duplicate(sourceId, input) {
+      const data = validateInput(input);
+      if (!(await repository.getById(sourceId))) throw new NotFoundError('Repertório', sourceId);
+      const entries = await repository.listEntries(sourceId);
+      const id = createId();
+      const now = nowIso();
+      await db.withTransactionAsync(async () => {
+        await db.runAsync(
+          'INSERT INTO repertoires (id, name, date, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+          id,
+          data.name,
+          data.date,
+          now,
+          now,
+        );
+        for (const [position, { songId, key, capo, note }] of entries.entries()) {
+          await db.runAsync(
+            'INSERT INTO repertoire_songs (id, repertoire_id, song_id, position, key, capo, note) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            createId(),
+            id,
+            songId,
+            position,
+            key,
+            capo,
+            note,
+          );
+        }
+      });
+      return { id, name: data.name, date: data.date, createdAt: now, updatedAt: now };
+    },
+
     async importShared(input) {
       const data = validateInput(input);
       const id = createId();
