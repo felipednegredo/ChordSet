@@ -80,15 +80,18 @@ export interface RepertoireEntry {
   position: number;
   key: string | null;
   capo: number | null;
+  /** What was agreed for this song in this setlist, '' when there is nothing. */
+  note: string;
   song: SongSummary;
 }
 
 /** A repertoire received from someone else, written in one go. */
 export interface RepertoireImport extends RepertoireInput {
-  entries: { song: SongInput; key: string | null; capo: number | null }[];
+  entries: { song: SongInput; key: string | null; capo: number | null; note?: string }[];
 }
 
 export interface RepertoireEntryOverrides {
   key: string | null;
   capo: number | null;
+  note: string;
 }

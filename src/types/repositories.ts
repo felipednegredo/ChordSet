@@ -52,7 +52,8 @@ export interface RepertoireRepository extends TrashActions {
   removeEntry(entryId: string): Promise<void>;
   /** Persists a new order. `entryIds` must contain every entry of the repertoire. */
   reorder(repertoireId: string, entryIds: string[]): Promise<void>;
-  updateEntryOverrides(entryId: string, overrides: RepertoireEntryOverrides): Promise<void>;
+  /** Changes only what is given; the song in the library stays as it is. */
+  updateEntryOverrides(entryId: string, changes: Partial<RepertoireEntryOverrides>): Promise<void>;
   /** Repertoires that already contain the song (used by "add to repertoire"). */
   listIdsContainingSong(songId: string): Promise<string[]>;
 }

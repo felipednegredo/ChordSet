@@ -111,4 +111,14 @@ export const MIGRATIONS: Migration[] = [
       await db.execAsync(`ALTER TABLE songs ADD COLUMN source_url TEXT NOT NULL DEFAULT ''`);
     },
   },
+  {
+    version: 6,
+    name: 'recent_songs_and_entry_notes',
+    up: async (db) => {
+      await db.execAsync(`
+        ALTER TABLE songs ADD COLUMN last_opened_at TEXT;
+        ALTER TABLE repertoire_songs ADD COLUMN note TEXT NOT NULL DEFAULT '';
+      `);
+    },
+  },
 ];

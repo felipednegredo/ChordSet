@@ -34,6 +34,7 @@ const ENTRY_COLUMNS = [
   'position',
   'key',
   'capo',
+  'note',
 ] as const satisfies readonly (keyof BackupEntry)[];
 
 /** What restoring will do, shown before the person confirms. */
