@@ -8,7 +8,8 @@ import { isValidKey, MAX_CAPO } from '../chords';
  */
 
 const FORMAT = 'chordset-backup';
-export const BACKUP_VERSION = 1;
+/** 1: songs, repertoires and settings. 2: notes in repertoires. */
+export const BACKUP_VERSION = 2;
 
 export type BackupSong = SongRow & { deleted_at: string | null };
 export type BackupRepertoire = RepertoireRow & { deleted_at: string | null };
@@ -19,6 +20,7 @@ export interface BackupEntry {
   position: number;
   key: string | null;
   capo: number | null;
+  note: string;
 }
 
 export interface BackupData {
@@ -82,7 +84,7 @@ const isRepertoire = (row: Row) =>
   isTextOrNull(row.deleted_at);
 
 const isEntry = (row: Row) =>
-  [row.id, row.repertoire_id, row.song_id].every(isText) &&
+  [row.id, row.repertoire_id, row.song_id, row.note].every(isText) &&
   isInteger(row.position, 0, Number.MAX_SAFE_INTEGER) &&
   (row.key === null || isKey(row.key)) &&
   (row.capo === null || isInteger(row.capo, 0, MAX_CAPO));
@@ -115,7 +117,13 @@ export function parseBackup(text: string): Backup {
   const counts = (raw.counts ?? {}) as Row;
   const songs = readRows<BackupSong>(raw.songs, counts.songs, isSong);
   const repertoires = readRows<BackupRepertoire>(raw.repertoires, counts.repertoires, isRepertoire);
-  const entries = readRows<BackupEntry>(raw.entries, counts.entries, isEntry);
+  const savedEntries =
+    raw.version === 1 && Array.isArray(raw.entries)
+      ? raw.entries.map((entry: unknown) =>
+          entry && typeof entry === 'object' ? { note: '', ...entry } : entry,
+        )
+      : raw.entries;
+  const entries = readRows<BackupEntry>(savedEntries, counts.entries, isEntry);
   const songIds = new Set(songs.map((song) => song.id));
   const repertoireIds = new Set(repertoires.map((repertoire) => repertoire.id));
   if (!entries.every((entry) => songIds.has(entry.song_id) && repertoireIds.has(entry.repertoire_id))) {

@@ -20,6 +20,8 @@ export interface ChordSheetViewProps {
   sheet: ChordSheet;
   fontSize: number;
   showChords: boolean;
+  /** Text shown in place of a chord. Taps still give the chord itself. */
+  chordLabel?: (chord: string) => string;
   /** A chord was tapped. */
   onChordPress: (chord: string) => void;
   /** Receives the view of each section, by its position in `sheet.sections`. */
@@ -43,6 +45,7 @@ interface LineProps {
   line: SheetLine;
   fontSize: number;
   showChords: boolean;
+  chordLabel?: (chord: string) => string;
   onChordPress: (chord: string) => void;
 }
 
@@ -63,7 +66,13 @@ function SectionTag({ kind, label, fontSize }: { kind: SectionKind; label: strin
   );
 }
 
-const SheetLineView = memo(function SheetLineView({ line, fontSize, showChords, onChordPress }: LineProps) {
+const SheetLineView = memo(function SheetLineView({
+  line,
+  fontSize,
+  showChords,
+  chordLabel = chordText,
+  onChordPress,
+}: LineProps) {
   const { colors } = useTheme();
   const { fontScale } = useWindowDimensions();
   const lyricStyle = {
@@ -120,7 +129,7 @@ const SheetLineView = memo(function SheetLineView({ line, fontSize, showChords, 
         <View
           style={styles.chordLine}
           accessible
-          accessibilityLabel={`Acordes ${line.chords.map((c) => c.chord).join(', ')}`}
+          accessibilityLabel={`Acordes ${line.chords.map((c) => chordLabel(c.chord)).join(', ')}`}
         >
           {items.map(({ text, column, isChord }, index) => {
             const next = items[index + 1];
@@ -136,7 +145,7 @@ const SheetLineView = memo(function SheetLineView({ line, fontSize, showChords, 
                   { marginRight: spaces * 0.45 * em },
                 ]}
               >
-                {text}
+                {isChord ? chordLabel(text) : text}
               </Text>
             );
           })}
@@ -150,14 +159,14 @@ const SheetLineView = memo(function SheetLineView({ line, fontSize, showChords, 
         return <Text style={lyricStyle}>{lyricsOnly(line.segments) || NBSP}</Text>;
       }
       const words = toDisplayWords(line.segments);
-      const extra = chordSpacing(words, MARGIN / em);
+      const extra = chordSpacing(words, MARGIN / em, chordLabel);
       return (
         // One stop per line for screen readers: words are split at the chords only visually.
         <View
           style={styles.wrapRow}
           accessible
           accessibilityLabel={`${lyricsOnly(line.segments).replace(/\s+/g, ' ').trim()}. Acordes ${line.segments
-            .flatMap(({ chord }) => (chord === null || isAnnotation(chord) ? [] : [chord]))
+            .flatMap(({ chord }) => (chord === null || isAnnotation(chord) ? [] : [chordLabel(chord)]))
             .join(', ')}`}
         >
           {words.map((word, wordIndex) => (
@@ -170,14 +179,14 @@ const SheetLineView = memo(function SheetLineView({ line, fontSize, showChords, 
                         onPress={() => onChordPress(chord)}
                         disabled={isAnnotation(chord)}
                         hitSlop={{ top: 6, bottom: 10, left: 6, right: 6 }}
-                        style={[styles.chord, { width: Math.ceil(chordWidth(chordText(chord)) * em) + 4 }]}
+                        style={[styles.chord, { width: Math.ceil(chordWidth(chordLabel(chord)) * em) + 4 }]}
                       >
                         <Text
                           numberOfLines={1}
                           ellipsizeMode="clip"
                           style={[chordStyle, isAnnotation(chord) && { color: colors.textMuted }]}
                         >
-                          {chordText(chord)}
+                          {chordLabel(chord)}
                         </Text>
                       </Pressable>
                     </View>

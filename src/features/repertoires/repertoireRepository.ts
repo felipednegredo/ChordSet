@@ -15,9 +15,12 @@ import type { RepertoireInput, RepertoireRepository, RepertoireSummary } from '.
 import { clampCapo, isValidKey } from '../chords';
 import { insertSong } from '../songs/songRepository';
 
+/** A reminder to read at a glance, not a text. */
+export const MAX_NOTE_LENGTH = 200;
+
 const ENTRY_SELECT = `
   SELECT rs.id AS entry_id, rs.repertoire_id, rs.song_id, rs.position,
-         rs.key AS entry_key, rs.capo AS entry_capo,
+         rs.key AS entry_key, rs.capo AS entry_capo, rs.note AS entry_note,
          s.id, s.title, s.artist, s.original_key, s.current_key, s.capo, s.content, s.favorite, s.created_at, s.updated_at
   FROM repertoire_songs rs
   JOIN songs s ON s.id = rs.song_id AND s.deleted_at IS NULL`;
@@ -30,6 +33,8 @@ function validateInput(input: RepertoireInput): RepertoireInput {
   }
   return { name, date: input.date };
 }
+
+const cleanNote = (note: string) => note.trim().slice(0, MAX_NOTE_LENGTH);
 
 /** SQLite implementation of {@link RepertoireRepository}. */
 export function createRepertoireRepository(db: SQLiteDatabase): RepertoireRepository {
@@ -88,6 +93,37 @@ export function createRepertoireRepository(db: SQLiteDatabase): RepertoireReposi
       return updated;
     },
 
+    async duplicate(sourceId, input) {
+      const data = validateInput(input);
+      if (!(await repository.getById(sourceId))) throw new NotFoundError('Repertório', sourceId);
+      const entries = await repository.listEntries(sourceId);
+      const id = createId();
+      const now = nowIso();
+      await db.withTransactionAsync(async () => {
+        await db.runAsync(
+          'INSERT INTO repertoires (id, name, date, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+          id,
+          data.name,
+          data.date,
+          now,
+          now,
+        );
+        for (const [position, { songId, key, capo, note }] of entries.entries()) {
+          await db.runAsync(
+            'INSERT INTO repertoire_songs (id, repertoire_id, song_id, position, key, capo, note) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            createId(),
+            id,
+            songId,
+            position,
+            key,
+            capo,
+            note,
+          );
+        }
+      });
+      return { id, name: data.name, date: data.date, createdAt: now, updatedAt: now };
+    },
+
     async importShared(input) {
       const data = validateInput(input);
       const id = createId();
@@ -103,18 +139,19 @@ export function createRepertoireRepository(db: SQLiteDatabase): RepertoireReposi
         );
         // The same song may appear twice in a setlist: it is saved once.
         const saved = new Map<string, string>();
-        for (const [position, { song, key, capo }] of input.entries.entries()) {
+        for (const [position, { song, key, capo, note = '' }] of input.entries.entries()) {
           const fingerprint = JSON.stringify(song);
           const songId = saved.get(fingerprint) ?? (await insertSong(db, song));
           saved.set(fingerprint, songId);
           await db.runAsync(
-            'INSERT INTO repertoire_songs (id, repertoire_id, song_id, position, key, capo) VALUES (?, ?, ?, ?, ?, ?)',
+            'INSERT INTO repertoire_songs (id, repertoire_id, song_id, position, key, capo, note) VALUES (?, ?, ?, ?, ?, ?, ?)',
             createId(),
             id,
             songId,
             position,
             key,
             capo,
+            cleanNote(note),
           );
         }
       });
@@ -206,13 +243,25 @@ export function createRepertoireRepository(db: SQLiteDatabase): RepertoireReposi
       });
     },
 
-    async updateEntryOverrides(entryId, overrides) {
-      if (overrides.key !== null && !isValidKey(overrides.key)) throw new ValidationError('Tom inválido.');
-      const capo = overrides.capo === null ? null : clampCapo(overrides.capo);
+    async updateEntryOverrides(entryId, { key, capo, note }) {
+      const values: Record<string, string | number | null> = {};
+      if (key !== undefined) {
+        if (key !== null && !isValidKey(key)) throw new ValidationError('Tom inválido.');
+        values.key = key;
+      }
+      if (capo !== undefined) values.capo = capo === null ? null : clampCapo(capo);
+      if (note !== undefined) values.note = cleanNote(note);
+      const columns = Object.keys(values);
+      if (columns.length === 0) return;
+      // No transaction: quick taps on the key run this again before the last one is done.
       await db.runAsync(
-        'UPDATE repertoire_songs SET key = ?, capo = ? WHERE id = ?',
-        overrides.key,
-        capo,
+        `UPDATE repertoire_songs SET ${columns.map((column) => `${column} = ?`).join(', ')} WHERE id = ?`,
+        [...Object.values(values), entryId],
+      );
+      // The date of the repertoire decides which version wins when a backup is restored.
+      await db.runAsync(
+        'UPDATE repertoires SET updated_at = ? WHERE id = (SELECT repertoire_id FROM repertoire_songs WHERE id = ?)',
+        nowIso(),
         entryId,
       );
     },

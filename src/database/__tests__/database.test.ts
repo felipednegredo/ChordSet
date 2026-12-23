@@ -69,6 +69,18 @@ describe('migrations', () => {
     expect(await createSongRepository(db).list()).toHaveLength(before.length);
   });
 
+  it('gives notes and recent songs to a database that has repertoires', async () => {
+    const db = openTestDatabase();
+    await runMigrations(db, MIGRATIONS.slice(0, 5));
+    const [song] = await db.getAllAsync<{ id: string }>('SELECT id FROM songs');
+    await db.runAsync("INSERT INTO repertoires VALUES ('r', 'Culto', NULL, '2026', '2026', NULL)");
+    await db.runAsync("INSERT INTO repertoire_songs VALUES ('e', 'r', ?, 0, 'D', 2)", song.id);
+    await runMigrations(db, MIGRATIONS, async () => undefined);
+    expect(await createRepertoireRepository(db).listEntries('r')).toMatchObject([
+      { songId: song.id, key: 'D', capo: 2, note: '' },
+    ]);
+  });
+
   it('goes back to the previous database when any step fails', async () => {
     const db = openTestDatabase();
     await runMigrations(db, MIGRATIONS.slice(0, 3));
@@ -99,6 +111,26 @@ describe('migrations', () => {
     const last = await runMigrations(db, MIGRATIONS, async () => Promise.reject(new Error('sem espaço')));
     expect(last).toBe(MIGRATIONS[MIGRATIONS.length - 1].version);
     error.mockRestore();
+  });
+});
+
+describe('song list', () => {
+  it('finds songs by the lyrics and lists the recent ones, without counting as an edit', async () => {
+    const app = await openApp();
+    const { a, b } = await fill(app);
+    await app.songs.update(b.id, { ...input('B'), content: '[G]Can[D/F#]ção do violão' });
+    const edited = await app.songs.getById(b.id);
+    expect(await app.songs.list({ text: 'cancao do VIOLAO' })).toMatchObject([
+      { id: b.id, match: { line: 'Canção do violão', start: 0, end: 16 } },
+    ]);
+
+    expect(await app.songs.list({ filter: 'recent' })).toEqual([]);
+    await app.songs.markOpened(b.id);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await app.songs.markOpened(a.id);
+    expect((await app.songs.list({ filter: 'recent' })).map((song) => song.title)).toEqual(['A', 'B']);
+    expect(await app.songs.getById(b.id)).toEqual(edited);
+    expect((await app.songs.list({ filter: 'favorites' })).map((song) => song.title)).toContain('C');
   });
 });
 
@@ -156,6 +188,34 @@ describe('trash', () => {
   });
 });
 
+describe('repertoire', () => {
+  it('is copied with its order, keys, capos and notes', async () => {
+    const app = await openApp();
+    const { b, c, set } = await fill(app);
+    const [, second] = await app.repertoires.listEntries(set.id);
+    await app.repertoires.updateEntryOverrides(second.id, { note: 'Só voz' });
+    await app.songs.remove(c.id);
+    const original = await app.repertoires.listEntries(set.id);
+    const library = await app.songs.getById(b.id);
+
+    const copy = await app.repertoires.duplicate(set.id, { name: 'Culto 2', date: null });
+    const copied = await app.repertoires.listEntries(copy.id);
+    // A song in the trash would come back only to one of the lists.
+    expect(
+      copied.map(({ song, position, key, capo, note }) => [song.title, position, key, capo, note]),
+    ).toEqual([
+      ['A', 0, null, null, ''],
+      ['B', 1, 'Eb', 1, 'Só voz'],
+      ['A', 2, null, null, ''],
+    ]);
+
+    await app.repertoires.updateEntryOverrides(copied[1].id, { key: 'D', note: '' });
+    expect(await app.repertoires.listEntries(set.id)).toEqual(original);
+    expect(await app.songs.getById(b.id)).toEqual(library);
+    await expect(app.repertoires.duplicate('?', { name: 'X', date: null })).rejects.toThrow();
+  });
+});
+
 describe('backup', () => {
   it('gives back the same library after reinstalling', async () => {
     const app = await openApp();
@@ -194,6 +254,44 @@ describe('backup', () => {
     expect(await app.repertoires.listEntries(set.id)).toHaveLength(4);
   });
 
+  it('opens a copy made before the notes existed', async () => {
+    const app = await openApp();
+    const { set } = await fill(app);
+    const old = JSON.parse(serializeBackup(await file(app)));
+    old.version = 1;
+    old.entries.forEach((entry: { note?: string }) => delete entry.note);
+    const other = await openApp();
+    await other.backup.restore(parseBackup(JSON.stringify(old)));
+    expect(await titles(other, set.id)).toBe('ABCA');
+    expect((await other.repertoires.listEntries(set.id)).map((entry) => entry.note)).toEqual([
+      '',
+      '',
+      '',
+      '',
+    ]);
+  });
+
+  it('brings back a key and a note changed only in the repertoire', async () => {
+    const app = await openApp();
+    const { set } = await fill(app);
+    const before = await file(app);
+    // The other device has the repertoire as it was; here only one song of the list changes.
+    const other = await openApp();
+    await other.backup.restore(before);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    const [, second] = await app.repertoires.listEntries(set.id);
+    await app.repertoires.updateEntryOverrides(second.id, { key: 'E' });
+    await app.repertoires.updateEntryOverrides(second.id, { note: '  Entrar só com voz ' });
+    const after = parseBackup(serializeBackup(await file(app)));
+    expect(await other.backup.plan(after)).toMatchObject({ updatedRepertoires: 1 });
+    await other.backup.restore(after);
+    expect((await other.repertoires.listEntries(set.id))[1]).toMatchObject({
+      key: 'E',
+      capo: 1,
+      note: 'Entrar só com voz',
+    });
+  });
+
   it('refuses damaged, foreign and future files', async () => {
     const app = await openApp();
     await fill(app);
@@ -203,7 +301,7 @@ describe('backup', () => {
     }
     expect(() => parseBackup(text.replace('"capo":3', '"capo":99'))).toThrow('danificado');
     expect(() => parseBackup(text.replace('"entries":4', '"entries":5'))).toThrow('danificado');
-    expect(() => parseBackup(text.replace('"version":1', '"version":2'))).toThrow('versão mais nova');
+    expect(() => parseBackup(text.replace('"version":2', '"version":3'))).toThrow('versão mais nova');
     expect(() => parseBackup('letra')).toThrow('não é uma cópia');
     expect(() => parseBackup('null')).toThrow('não é uma cópia');
   });
@@ -230,14 +328,14 @@ describe('shared repertoire', () => {
       name: 'Recebido',
       date: null,
       entries: [
-        { song, key: 'D', capo: 2 },
+        { song, key: 'D', capo: 2, note: 'Só voz' },
         { song, key: null, capo: null },
       ],
     });
     expect(await app.songs.list()).toHaveLength(before + 1);
     expect(await app.repertoires.listEntries(set.id)).toMatchObject([
-      { key: 'D', capo: 2 },
-      { key: null, capo: null },
+      { key: 'D', capo: 2, note: 'Só voz' },
+      { key: null, capo: null, note: '' },
     ]);
   });
 

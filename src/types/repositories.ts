@@ -31,6 +31,8 @@ export interface SongRepository extends TrashActions {
   create(input: SongInput): Promise<Song>;
   update(id: string, input: SongInput): Promise<Song>;
   setFavorite(id: string, favorite: boolean): Promise<void>;
+  /** Puts the song on top of the recent ones. Not an edit: `updatedAt` stays. */
+  markOpened(id: string): Promise<void>;
   setCurrentKey(id: string, key: string): Promise<void>;
   setCapo(id: string, capo: number): Promise<void>;
   setRhythm(id: string, rhythm: string, tempo: number | null): Promise<void>;
@@ -43,6 +45,8 @@ export interface RepertoireRepository extends TrashActions {
   getById(id: string): Promise<Repertoire | null>;
   create(input: RepertoireInput): Promise<Repertoire>;
   update(id: string, input: RepertoireInput): Promise<Repertoire>;
+  /** New repertoire with the same songs, in the same order, with their keys, capos and notes. */
+  duplicate(id: string, input: RepertoireInput): Promise<Repertoire>;
   /** Creates the repertoire and its songs together: either everything is saved or nothing is. */
   importShared(input: RepertoireImport): Promise<Repertoire>;
 
@@ -52,7 +56,8 @@ export interface RepertoireRepository extends TrashActions {
   removeEntry(entryId: string): Promise<void>;
   /** Persists a new order. `entryIds` must contain every entry of the repertoire. */
   reorder(repertoireId: string, entryIds: string[]): Promise<void>;
-  updateEntryOverrides(entryId: string, overrides: RepertoireEntryOverrides): Promise<void>;
+  /** Changes only what is given; the song in the library stays as it is. */
+  updateEntryOverrides(entryId: string, changes: Partial<RepertoireEntryOverrides>): Promise<void>;
   /** Repertoires that already contain the song (used by "add to repertoire"). */
   listIdsContainingSong(songId: string): Promise<string[]>;
 }

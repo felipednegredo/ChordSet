@@ -59,6 +59,8 @@ export function parseSharedRepertoire(text: string): RepertoireImport {
       }),
       key,
       capo: entry.capo === null ? null : capo(entry.capo),
+      // Missing in what older versions of the app send.
+      note: entry.note === undefined ? '' : str(entry.note),
     };
   });
   return { name, date, entries };
@@ -86,6 +88,7 @@ export async function exportRepertoire(
       },
       key: entry.key,
       capo: entry.capo,
+      ...(entry.note && { note: entry.note }),
     });
   }
   const message = PREFIX + JSON.stringify({ name: repertoire.name, date: repertoire.date, entries: items });

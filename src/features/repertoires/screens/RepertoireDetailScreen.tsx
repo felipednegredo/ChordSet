@@ -18,6 +18,8 @@ import { formatShortDate } from '../../../services/dates';
 import { logError, toUserMessage } from '../../../services/errors';
 import { spacing, useTheme } from '../../../theme';
 import type { RepertoireEntry } from '../../../types';
+import { semitonesBetweenKeys } from '../../chords';
+import { stepKey } from '../../songs/playback';
 import { EntryRow } from '../components/EntryRow';
 import { moveItem } from '../reorder';
 import { exportRepertoire } from '../sharing';
@@ -31,6 +33,8 @@ export function RepertoireDetailScreen() {
   const { repertoires, songs } = useRepositories();
   const [sharing, setSharing] = useState(false);
   const [editing, setEditing] = useState(false);
+  /** Entry whose keys are open, one at a time. */
+  const [keysOf, setKeysOf] = useState<string | null>(null);
 
   const { data, loading, error, reload, mutate } = useAsyncResource(
     useCallback(async () => {
@@ -50,6 +54,30 @@ export function RepertoireDetailScreen() {
   const openOptions = useCallback(
     (entry: RepertoireEntry) => router.push({ pathname: '/repertoire/entry', params: { entryId: entry.id } }),
     [router],
+  );
+
+  const toggleKeys = useCallback(
+    (entry: RepertoireEntry) => setKeysOf((current) => (current === entry.id ? null : entry.id)),
+    [],
+  );
+
+  const changeKey = useCallback(
+    async (entry: RepertoireEntry, chosen: string | null) => {
+      const from = entry.key ?? entry.song.currentKey;
+      const key = chosen && stepKey(from, semitonesBetweenKeys(from, chosen), entry.song.originalKey);
+      mutate((current) => ({
+        ...current,
+        entries: current.entries.map((item) => (item.id === entry.id ? { ...item, key } : item)),
+      }));
+      try {
+        await repertoires.updateEntryOverrides(entry.id, { key });
+      } catch (err) {
+        logError('changeEntryKey', err);
+        Alert.alert('Não foi possível mudar o tom', toUserMessage(err));
+        await reload();
+      }
+    },
+    [mutate, reload, repertoires],
   );
 
   const move = useCallback(
@@ -193,7 +221,7 @@ export function RepertoireDetailScreen() {
             ) : null}
             {editing ? (
               <AppText variant="caption" color="textMuted">
-                Use as setas para mudar a ordem. Toque na música para ajustar tom e capo.
+                Use as setas para mudar a ordem. Toque na música para ajustar tom, capo e nota.
               </AppText>
             ) : null}
           </View>
@@ -204,6 +232,9 @@ export function RepertoireDetailScreen() {
             index={index}
             total={entries.length}
             editing={editing}
+            choosingKey={item.id === keysOf}
+            onToggleKeys={toggleKeys}
+            onKeyChange={changeKey}
             onOpen={openEntry}
             onOptions={openOptions}
             onMove={move}
@@ -223,6 +254,12 @@ export function RepertoireDetailScreen() {
           entries.length > 0 ? (
             <View style={styles.footer}>
               <Button label="Adicionar músicas" icon="add" variant="secondary" onPress={addSongs} />
+              <Button
+                label="Duplicar repertório"
+                icon="copy-outline"
+                variant="ghost"
+                onPress={() => router.push({ pathname: '/repertoire/new', params: { from: repertoire.id } })}
+              />
             </View>
           ) : null
         }
@@ -238,5 +275,5 @@ const styles = StyleSheet.create({
   content: { width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center', paddingBottom: spacing.xxxl },
   header: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.sm },
   play: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.sm },
-  footer: { padding: spacing.lg },
+  footer: { padding: spacing.lg, gap: spacing.sm },
 });

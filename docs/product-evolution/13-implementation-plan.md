@@ -1,6 +1,6 @@
 # 13. Plano de implementação
 
-**P0 aprovado e implementado em dezembro de 2026. R14 e parte do R07 e do R08 implementados em seguida, a pedido. O restante do P1 em diante espera aprovação.** Cada ficha é um ou mais PRs pequenos, com `npm run validate` verde.
+**P0 aprovado e implementado em dezembro de 2026. R14 e parte do R07 e do R08 implementados em seguida, a pedido. Depois, também a pedido: R17, R23, O5 e parte do R10 e do R11 ([capturas](assets/screenshots/p1/)). O restante do P1 em diante espera aprovação.** Cada ficha é um ou mais PRs pequenos, com `npm run validate` verde.
 
 Caixa marcada = verificada, com o meio indicado. Caixa vazia no P0 = ainda falta conferir.
 
@@ -151,9 +151,10 @@ Caixa marcada = verificada, com o meio indicado. Caixa vazia no P0 = ainda falta
 - **Como:** Arrastar, tom na linha, duplicar com tons, nota por música, horário, duração somada. Busca única com a biblioteca.
 - **Aceite:**
   - [ ] Levar a 10ª para a 1ª com um gesto e também por TalkBack
-  - [ ] Mudar o tom em dois toques
-  - [ ] Duplicar preserva tom, capo, nota e ordem
-  - [ ] A música da biblioteca não muda
+  - [x] Mudar o tom em dois toques — navegador
+  - [x] Duplicar preserva tom, capo, nota e ordem — SQLite real em Node e navegador
+  - [x] A música da biblioteca não muda — SQLite real em Node
+- **Falta:** arrastar, horário e duração somada.
 
 ### R12. Colar, revisar, salvar
 
@@ -183,11 +184,12 @@ Caixa marcada = verificada, com o meio indicado. Caixa vazia no P0 = ainda falta
 - **Por quê:** Quem lembra da letra não lembra do título.
 - **Evidência:** Doc 01, busca só em título e artista.
 - **Arquivos:** `songRepository.ts`, `SongLibraryScreen.tsx`, migrations v5 e v6
-- **Como:** Índice FTS5, etiquetas, recentes, ordenar, seleção múltipla, aviso de possível duplicada.
+- **Como:** Índice em memória no lugar do FTS5: a lista já carrega o texto de todas as músicas, então não há tabela duplicada para manter, e a busca acha trechos no meio da palavra. Depois, etiquetas, recentes, ordenar, seleção múltipla, aviso de possível duplicada.
 - **Aceite:**
-  - [ ] "violao" encontra "violão" na letra e mostra o verso
-  - [ ] Resposta em até 100 ms com 2.000 músicas em aparelho de entrada
+  - [x] "violao" encontra "violão" na letra e mostra o verso — teste automático e navegador
+  - [ ] Resposta em até 100 ms com 2.000 músicas em aparelho de entrada (em Node: 78 ms na primeira busca, 5 a 6 ms nas seguintes; falta medir em aparelho)
   - [ ] Ação em 10 músicas de uma vez
+- **Falta:** etiquetas, seleção múltipla e aviso de possível duplicada.
 
 ### R13. Metrônomo com som
 
@@ -207,9 +209,10 @@ Caixa marcada = verificada, com o meio indicado. Caixa vazia no P0 = ainda falta
 - **Arquivos:** `diagrams.ts`, `ChordDiagram.tsx`, `ChordStrip.tsx`, nova tela em `src/features/chords/`
 - **Como:** Custo ergonômico: dedos, pestana, cordas soltas no meio de pestana, abertura. Conferir 60 acordes com professor. Dicionário reaproveita o motor e mostra em quais músicas o acorde aparece.
 - **Aceite:**
-  - [ ] Ab, Cm, Gm e C#7 abrem na posição usual
-  - [ ] 60 acordes aprovados por músico
-  - [ ] Vale para violão, ukulele e cavaquinho
+  - [x] Ab, Cm, Gm e C#7 abrem na posição usual — teste automático
+  - [ ] 60 acordes aprovados por músico: [tabela pronta para revisão](diagramas-60-acordes.md)
+  - [x] Vale para violão, ukulele e cavaquinho — teste automático e navegador
+- **Junto com ela:** O5, calculadora de capo. Conta as pestanas da música em cada casa, até a 7ª, e sugere três.
 
 ### R15. Acessibilidade
 
@@ -284,8 +287,8 @@ Caixa marcada = verificada, com o meio indicado. Caixa vazia no P0 = ainda falta
 - **Arquivos:** `harmony.ts`, `ChordSheetView.tsx`
 - **Como:** Terceira forma de escrever, na folha Exibição.
 - **Aceite:**
-  - [ ] G D/F# Em7 em G mostra 1 5/7 6-7
-  - [ ] Mudar o tom não altera os graus
+  - [x] G D/F# Em7 em G mostra 1 5/7 6m7 — teste automático e navegador. Ficou "6m7", como na cifra brasileira, no lugar de "6-7"
+  - [x] Mudar o tom não altera os graus — teste automático nos 24 tons
 
 ### R24. Tablet em duas páginas
 

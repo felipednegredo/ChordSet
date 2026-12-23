@@ -49,9 +49,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: spacing.xs,
     minHeight: 48,
+    minWidth: 48,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.control,
     borderWidth: 1,
   },
-  key: { flex: 1, paddingHorizontal: 0 },
+  key: { flex: 1, minWidth: 0, paddingHorizontal: 0 },
 });

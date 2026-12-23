@@ -103,6 +103,7 @@ const COMMON_GUITAR_SHAPES = new Set(
     '022200',
     'xx0230',
     'x02200',
+    '200232',
     '2x0232',
     'x20003',
     '332010',
@@ -116,8 +117,8 @@ const COMMON_GUITAR_SHAPES = new Set(
 );
 const COMMON_SHAPE_BONUS = 3;
 
-/** Movable E-form and A-form barre shapes, as offsets from the barre fret (-1 = muted). */
-const BARRE_FORMS: readonly (readonly number[])[] = [
+/** Movable E and A forms, as offsets from the lowest fret (-1 = muted). */
+const MOVABLE_FORMS: readonly (readonly number[])[] = [
   [0, 2, 2, 1, 0, 0],
   [0, 2, 2, 0, 0, 0],
   [0, 2, 0, 1, 0, 0],
@@ -127,11 +128,17 @@ const BARRE_FORMS: readonly (readonly number[])[] = [
   [-1, 0, 2, 0, 2, 0],
   [-1, 0, 2, 0, 1, 0],
   [-1, 0, 2, 1, 2, 0],
+  [0, 2, 2, 2, 0, 0],
+  [-1, 0, 2, 2, 3, 0],
+  [0, 2, 0, 2, 0, 0],
+  [-1, 0, 2, 0, 3, 0],
+  [0, 2, 2, -1, -1, -1],
+  [-1, 0, 2, 2, -1, -1],
 ];
-const BARRE_FORM_BONUS = 2;
+const MOVABLE_FORM_BONUS = 2;
 
-function isBarreForm(frets: readonly number[]): boolean {
-  return BARRE_FORMS.some((form) => {
+function isMovableForm(frets: readonly number[]): boolean {
+  return MOVABLE_FORMS.some((form) => {
     const base = frets[form.indexOf(0)];
     return (
       base >= 1 &&
@@ -143,7 +150,7 @@ function isBarreForm(frets: readonly number[]): boolean {
 function shapeBonus(instrument: ChordInstrument, frets: readonly number[]): number {
   if (instrument.id !== 'guitar') return 0;
   if (COMMON_GUITAR_SHAPES.has(frets.join(','))) return COMMON_SHAPE_BONUS;
-  return isBarreForm(frets) ? BARRE_FORM_BONUS : 0;
+  return isMovableForm(frets) ? MOVABLE_FORM_BONUS : 0;
 }
 
 interface Candidate extends Fingering {
@@ -155,14 +162,9 @@ function analyse(frets: number[], instrument: ChordInstrument, pitches: ChordPit
   frets.forEach((fret, index) => {
     if (fret >= 0) sounding.push(index);
   });
-  // Power chords (root + fifth) are usually played on three strings.
-  const minSounding = pitches.pitchClasses.length <= 2 ? 3 : instrument.minSounding;
-  if (sounding.length < Math.min(minSounding, instrument.strings.length)) return null;
-
-  // Every chord tone must be present, except the optional ones (usually the fifth).
   const present = new Set(sounding.map((index) => mod12(instrument.strings[index] + frets[index])));
-  if (pitches.pitchClasses.some((pc) => !present.has(pc) && !pitches.optional.includes(pc))) return null;
 
+  let crossedBass = false;
   if (instrument.bassFirst) {
     let lowest = sounding[0];
     for (const index of sounding) {
@@ -170,6 +172,7 @@ function analyse(frets: number[], instrument: ChordInstrument, pitches: ChordPit
         lowest = index;
     }
     if (mod12(instrument.strings[lowest] + frets[lowest]) !== pitches.bass) return null;
+    crossedBass = lowest !== sounding[0];
   }
 
   const fretted = sounding.filter((index) => frets[index] > 0);
@@ -199,13 +202,27 @@ function analyse(frets: number[], instrument: ChordInstrument, pitches: ChordPit
   const open = sounding.length - fretted.length;
   const missing = pitches.pitchClasses.filter((pc) => !present.has(pc)).length;
 
+  const span = maxFret - minFret;
+  // On the guitar a barre at the 4th fret is everyday playing; past the 7th it is the last resort.
+  const position = instrument.bassFirst ? minFret * 0.5 + Math.max(0, minFret - 7) * 0.7 : minFret * 1.2;
+  // The index finger lies flat only up to the thinnest string; stopping before it is much harder.
+  const shortBarre = barre !== null && barre.to < last;
+  // An open string between pressed ones is easily damped when all the fingers are down.
+  const crampedOpen =
+    fingers === MAX_FINGERS &&
+    sounding.some((index) => frets[index] === 0 && index > fretted[0] && index < fretted[fretted.length - 1]);
+
   const score =
-    minFret * 1.2 +
-    (maxFret - minFret) * 0.4 +
+    position +
+    span * 0.4 +
+    (span >= HAND_SPAN - 1 ? 1.5 : 0) +
     muted * 1.1 +
     interiorMutes * 3 +
+    (crossedBass ? 2 : 0) +
     fingers * 0.6 +
     (barre ? 0.8 : 0) +
+    (shortBarre ? 1.5 : 0) +
+    (crampedOpen ? 1.5 : 0) +
     missing * 1.5 +
     // Open strings help near the nut but force awkward stretches higher up on the guitar neck.
     (maxFret <= 3 ? -open * 0.3 : open * (instrument.bassFirst ? 1.2 : 0.3)) -
@@ -220,7 +237,13 @@ export function findFingerings(symbol: string, instrumentId: ChordInstrumentId):
   const pitches = chordPitches(symbol);
   if (!pitches) return [];
   const chordSet = new Set(pitches.pitchClasses);
-  const found = new Map<string, Candidate>();
+  // Power chords (root + fifth) are usually played on three strings.
+  const minSounding = pitches.pitchClasses.length <= 2 ? 3 : instrument.minSounding;
+  const maxMuted = instrument.strings.length - Math.min(minSounding, instrument.strings.length);
+  // Every chord tone must be present, except the optional ones (usually the fifth).
+  const required = pitches.pitchClasses.filter((pc) => !pitches.optional.includes(pc));
+  const requiredMask = required.reduce((mask, pc) => mask | (1 << pc), 0);
+  const found: Candidate[] = [];
 
   for (let start = 1; start <= MAX_START_FRET; start++) {
     const options = instrument.strings.map((open) => {
@@ -232,28 +255,46 @@ export function findFingerings(symbol: string, instrumentId: ChordInstrumentId):
     });
 
     const current: number[] = [];
-    const visit = (index: number) => {
+    /** Counts what was chosen so far to give up early: most combinations are not playable. */
+    const visit = (index: number, muted: number, atStart: number, above: number, tones: number) => {
       if (index === options.length) {
+        // A shape that starts higher is found again when `start` gets there.
+        if (atStart === 0 && (start > 1 || above > 0)) return;
+        if ((tones & requiredMask) !== requiredMask) return;
         const candidate = analyse(current, instrument, pitches);
-        if (!candidate) return;
-        const key = candidate.frets.join(',');
-        const existing = found.get(key);
-        if (!existing || existing.score > candidate.score) found.set(key, candidate);
+        if (candidate) found.push(candidate);
         return;
       }
       for (const fret of options[index]) {
-        current.push(fret);
-        visit(index + 1);
+        if (fret < 0) {
+          if (muted === maxMuted) continue;
+          current.push(fret);
+          visit(index + 1, muted + 1, atStart, above, tones);
+        } else {
+          const higher = fret > start ? above + 1 : above;
+          if (higher > MAX_FINGERS) continue;
+          current.push(fret);
+          const tone = 1 << mod12(instrument.strings[index] + fret);
+          visit(index + 1, muted, fret === start ? atStart + 1 : atStart, higher, tones | tone);
+        }
         current.pop();
       }
     };
-    visit(0);
+    visit(0, 0, 0, 0, 0);
   }
 
-  return [...found.values()]
-    .sort((a, b) => a.score - b.score)
-    .slice(0, MAX_VOICINGS)
-    .map(({ frets, barre }) => ({ frets, barre }));
+  const voicings: Fingering[] = [];
+  for (const { frets, barre } of found.sort((a, b) => a.score - b.score)) {
+    if (voicings.length === MAX_VOICINGS) break;
+    if (!voicings.some((better) => isLeaner(frets, barre, better))) voicings.push({ frets, barre });
+  }
+  return voicings;
+}
+
+/** The same hand as `better` with fewer strings. It only helps when it does without the barre. */
+function isLeaner(frets: readonly number[], barre: Barre | null, better: Fingering): boolean {
+  if (better.barre && !barre) return false;
+  return frets.every((fret, index) => fret < 0 || fret === better.frets[index]);
 }
 
 const cache = new Map<string, Fingering[]>();

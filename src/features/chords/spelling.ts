@@ -1,4 +1,5 @@
 import { formatChord, parseChord } from './chord';
+import { chordTones } from './harmony';
 import { type Accidental, mod12, noteToSemitone, semitoneToNote } from './notes';
 import { parseKey, preferredAccidental, transposeChord } from './transpose';
 
@@ -58,11 +59,11 @@ export function displayKey(key: string, originalKey?: string): string {
 const LETTERS = ['C', 'D', 'E', 'F', 'G', 'A', 'B'] as const;
 
 /** Letter steps above the tonic for each semitone: 1 b2 2 b3 3 4 #4 5 b6 6 b7 7. */
-const FLAT_DEGREES = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
+export const FLAT_DEGREES = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
 /** Passing chords go up, so they are written with sharps: #1 #2 #4 #5 #6. */
-const SHARP_DEGREES = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
+export const SHARP_DEGREES = [0, 0, 1, 1, 2, 3, 3, 4, 4, 5, 5, 6];
 /** Letter steps from a chord root to its bass note, by semitone. */
-const BASS_STEPS = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
+export const BASS_STEPS = [0, 1, 1, 2, 2, 3, 3, 4, 5, 5, 6, 6];
 const DIATONIC = new Set([0, 2, 4, 5, 7, 9, 11]);
 
 /** Writes a pitch with a given letter, or null when that takes more than one accidental. */
@@ -77,6 +78,9 @@ function withLetter(semitone: number, letterIndex: number): string | null {
 
 const isAwkward = (note: string) => /^(?:E#|B#|Fb|Cb)$/.test(note);
 
+export const isDiminished = (quality: string) => /^(?:dim|[°ºø]|m7?\(?(?:b5|5-)|m7\/b5)/.test(quality);
+export const isMinorQuality = (quality: string) => /^m(?!aj)/.test(quality);
+
 /** Writes the root of a chord in a key. Minor keys share the signature of their relative major. */
 export function spellRoot(semitone: number, key: string, quality = ''): string {
   const parsed = parseKey(key);
@@ -85,9 +89,7 @@ export function spellRoot(semitone: number, key: string, quality = ''): string {
   const tonic = mod12(noteToSemitone(parsed.root)! + (parsed.minor ? 3 : 0));
   const tonicLetter = LETTERS.indexOf(parsed.root[0] as (typeof LETTERS)[number]) + (parsed.minor ? 2 : 0);
   const degree = mod12(semitone - tonic);
-  const diminished = /^(?:dim|[°ºø]|m7?\(?(?:b5|5-)|m7\/b5)/.test(quality);
-  const minor = /^m(?!aj)/.test(quality);
-  const goesUp = diminished || (minor && (degree === 1 || degree === 8));
+  const goesUp = isDiminished(quality) || (isMinorQuality(quality) && (degree === 1 || degree === 8));
   const steps = (goesUp ? SHARP_DEGREES : FLAT_DEGREES)[degree];
   const note = withLetter(semitone, tonicLetter + steps);
   // "E#", "Cb" and the like only where the key signature really asks for them.
@@ -101,6 +103,26 @@ export function spellBass(semitone: number, root: string, key: string): string {
   const inKey = spellRoot(semitone, key);
   const note = withLetter(semitone, letter + BASS_STEPS[interval]);
   return note && (note === inKey || !isAwkward(note)) ? note : inKey;
+}
+
+/** Notes of a chord, the lowest first: "D/F#" → F# D A. Empty when it is not a chord. */
+export function chordNotes(symbol: string): string[] {
+  const chord = parseChord(symbol);
+  if (!chord) return [];
+  const { intervals } = chordTones(chord.quality);
+  const root = noteToSemitone(chord.root)!;
+  const letter = LETTERS.indexOf(chord.root[0] as (typeof LETTERS)[number]);
+  const key = `${chord.root}${isMinorQuality(chord.quality) ? 'm' : ''}`;
+  // An altered fifth is still a fifth: C° has Gb and C+ has G#.
+  const isFifth = (interval: number) =>
+    !intervals.includes(7) && ((interval === 6 && intervals.includes(3)) || interval === 8);
+  const notes = intervals.map((interval) => {
+    const note = isFifth(interval) ? withLetter(mod12(root + interval), letter + 4) : null;
+    return note && !isAwkward(note) ? note : spellBass(mod12(root + interval), chord.root, key);
+  });
+  if (!chord.bass) return notes;
+  const bass = noteToSemitone(chord.bass);
+  return [chord.bass, ...notes.filter((note) => noteToSemitone(note) !== bass)];
 }
 
 /** Either plain sharps/flats or the signature of a key. */

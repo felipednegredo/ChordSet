@@ -1,8 +1,8 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback } from 'react';
 import { Alert } from 'react-native';
 
-import { Button, EmptyState, ErrorState, LoadingView } from '../../../components';
+import { AppText, Button, EmptyState, ErrorState, LoadingView } from '../../../components';
 import { TRASH_DAYS } from '../../../database/constants';
 import { useRepositories } from '../../../database/useRepositories';
 import { useAsyncResource } from '../../../hooks/useAsyncResource';
@@ -10,7 +10,57 @@ import { logError, toUserMessage } from '../../../services/errors';
 import type { RepertoireInput } from '../../../types';
 import { RepertoireForm } from '../components/RepertoireForm';
 
+/** `from` is the repertoire to copy; without it, the list starts empty. */
 export function NewRepertoireScreen() {
+  const { from } = useLocalSearchParams<{ from?: string }>();
+  return from ? <DuplicateRepertoire sourceId={from} /> : <NewRepertoire />;
+}
+
+function DuplicateRepertoire({ sourceId }: { sourceId: string }) {
+  const router = useRouter();
+  const { repertoires } = useRepositories();
+  const { data, loading, error, reload } = useAsyncResource(
+    useCallback(async () => {
+      const [source, entries] = await Promise.all([
+        repertoires.getById(sourceId),
+        repertoires.listEntries(sourceId),
+      ]);
+      return { source, count: entries.length };
+    }, [repertoires, sourceId]),
+  );
+
+  if (loading && !data) return <LoadingView />;
+  if (error && !data) return <ErrorState message={toUserMessage(error)} onRetry={reload} />;
+  if (!data?.source) return <EmptyState icon="list-outline" title="Repertório não encontrado" />;
+
+  const create = async (input: RepertoireInput) => {
+    try {
+      const copy = await repertoires.duplicate(sourceId, input);
+      router.replace({ pathname: '/repertoire/[id]', params: { id: copy.id } });
+    } catch (err) {
+      logError('duplicateRepertoire', err);
+      Alert.alert('Não foi possível duplicar', toUserMessage(err));
+    }
+  };
+
+  return (
+    <>
+      <Stack.Screen options={{ title: 'Duplicar repertório' }} />
+      <RepertoireForm
+        initialValue={{ name: data.source.name, date: null }}
+        submitLabel={`Criar com ${data.count} ${data.count === 1 ? 'música' : 'músicas'}`}
+        onSubmit={create}
+        footer={
+          <AppText color="textMuted">
+            As músicas vão na mesma ordem, com os mesmos tons, capos e notas. O repertório original não muda.
+          </AppText>
+        }
+      />
+    </>
+  );
+}
+
+function NewRepertoire() {
   const router = useRouter();
   const { repertoires, songs } = useRepositories();
   const library = useAsyncResource(useCallback(() => songs.list(), [songs]));

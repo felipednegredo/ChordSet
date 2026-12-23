@@ -35,6 +35,7 @@ export interface RepertoireEntryRow {
   position: number;
   entry_key: string | null;
   entry_capo: number | null;
+  entry_note: string;
 }
 
 export function mapSongSummary(row: SongSummaryRow): SongSummary {
@@ -79,6 +80,7 @@ export function mapRepertoireEntry(row: RepertoireEntryRow & SongSummaryRow): Re
     position: row.position,
     key: row.entry_key,
     capo: row.entry_capo,
+    note: row.entry_note,
     song: mapSongSummary(row),
   };
 }

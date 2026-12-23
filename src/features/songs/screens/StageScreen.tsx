@@ -20,6 +20,7 @@ import { toUserMessage } from '../../../services/errors';
 import { radius, spacing, StageTheme, useTheme } from '../../../theme';
 import type { RepertoireEntry } from '../../../types';
 import { displayKey } from '../../chords';
+import { EntryNote } from '../../repertoires/components/EntryNote';
 import { useSettings } from '../../settings/SettingsProvider';
 import { ChordSheetView } from '../components/ChordSheetView';
 import { useAutoScroll } from '../hooks/useAutoScroll';
@@ -57,6 +58,7 @@ function Stage() {
     soundingKey: viewer.soundingKey,
     capo: viewer.capo,
     simplifyChords: settings.simplifyChords,
+    showDegrees: settings.showDegrees,
   });
 
   // The back gesture is a stray touch too.
@@ -152,10 +154,16 @@ function Stage() {
         }}
       >
         <View pointerEvents="none">
+          {entry?.note ? (
+            <View style={styles.note}>
+              <EntryNote large note={entry.note} />
+            </View>
+          ) : null}
           <ChordSheetView
             sheet={displayed.sheet}
             fontSize={settings.sheetFontSize}
             showChords
+            chordLabel={displayed.chordLabel}
             onChordPress={ignore}
             sectionRef={ignore}
           />
@@ -274,6 +282,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xl,
     paddingBottom: spacing.xl,
   },
+  note: { paddingBottom: spacing.md },
   bar: { flexDirection: 'row', gap: spacing.sm, padding: spacing.sm },
   button: {
     flex: 1,

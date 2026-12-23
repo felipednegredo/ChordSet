@@ -5,21 +5,20 @@ import { mapSong, mapSongSummary, type SongRow, type SongSummaryRow } from '../.
 import { nowIso } from '../../services/dates';
 import { NotFoundError } from '../../services/errors';
 import { createId } from '../../services/id';
-import { normalizeForSearch } from '../../services/text';
-import type { Song, SongInput, SongQuery, SongRepository, SongSummary } from '../../types';
+import type { Song, SongFilter, SongInput, SongRepository } from '../../types';
 import { clampTempo, normalizePatternText } from '../rhythm/pattern';
+import { searchSongs } from './songSearch';
 import { validateSongInput } from './songValidation';
 
 const SUMMARY_COLUMNS =
   'id, title, artist, original_key, current_key, capo, content, favorite, created_at, updated_at';
 
-function matches(song: SongSummary, text: string, field: SongQuery['field']): boolean {
-  const title = normalizeForSearch(song.title);
-  const artist = normalizeForSearch(song.artist);
-  if (field === 'title') return title.includes(text);
-  if (field === 'artist') return artist.includes(text);
-  return title.includes(text) || artist.includes(text);
-}
+const BY_TITLE = 'ORDER BY title COLLATE NOCASE ASC';
+const FILTERS: Record<SongFilter, string> = {
+  all: BY_TITLE,
+  favorites: `AND favorite = 1 ${BY_TITLE}`,
+  recent: 'AND last_opened_at IS NOT NULL ORDER BY last_opened_at DESC',
+};
 
 /** Validates and inserts a song, returning its id. */
 export async function insertSong(db: SQLiteDatabase, input: SongInput): Promise<string> {
@@ -57,14 +56,10 @@ export function createSongRepository(db: SQLiteDatabase): SongRepository {
 
   return {
     async list(query = {}) {
-      const where = query.favoritesOnly ? 'AND favorite = 1' : '';
       const rows = await db.getAllAsync<SongSummaryRow>(
-        `SELECT ${SUMMARY_COLUMNS} FROM songs WHERE deleted_at IS NULL ${where} ORDER BY title COLLATE NOCASE ASC`,
+        `SELECT ${SUMMARY_COLUMNS} FROM songs WHERE deleted_at IS NULL ${FILTERS[query.filter ?? 'all']}`,
       );
-      const songs = rows.map(mapSongSummary);
-      const text = normalizeForSearch(query.text ?? '');
-      // Filtering in JS keeps searches accent-insensitive (SQLite LIKE is ASCII-only).
-      return text ? songs.filter((song) => matches(song, text, query.field ?? 'all')) : songs;
+      return searchSongs(rows.map(mapSongSummary), query);
     },
 
     async getById(id) {
@@ -107,6 +102,10 @@ export function createSongRepository(db: SQLiteDatabase): SongRepository {
         nowIso(),
         id,
       );
+    },
+
+    async markOpened(id) {
+      await db.runAsync('UPDATE songs SET last_opened_at = ? WHERE id = ?', nowIso(), id);
     },
 
     async setCurrentKey(id, key) {

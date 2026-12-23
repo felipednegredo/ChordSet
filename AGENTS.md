@@ -10,7 +10,10 @@ Expo ships breaking changes every SDK. Check the installed version in `package.j
 
 - `app/` — Expo Router routes only. Each file re-exports a screen from `src/features/*/screens`.
 - `src/features/<feature>/` — screens, components, hooks and pure logic per feature.
-  - `chords/` transposition, ChordPro parser, chord simplification and diagram fingering search (pure TS, unit tested)
+  - `chords/` transposition, ChordPro parser, chord simplification, degrees and diagram fingering search (pure TS, unit tested),
+    and the chord dictionary screen. The 60 shapes in `commonShapes.test.ts` are also in
+    `docs/product-evolution/diagramas-60-acordes.md`: change both together
+  - `songs/` library search in memory (`songSearch.ts`), key and capo (`playback.ts`), capo advice, viewer and stage
   - `tuner/` PCM → YIN → frequency → note → cents, instruments/alternate tunings (pure TS) and `useTuner` (expo-audio)
   - `rhythm/` strumming patterns, onset detection and timing grader (pure TS) and `useRhythmPractice` (expo-audio)
   - `backup/` `.chordset` file format and merge, trash screen, undo bar

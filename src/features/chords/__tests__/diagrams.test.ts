@@ -87,6 +87,8 @@ describe('findFingerings', () => {
     ['Am', '2000'],
     ['F', '2010'],
     ['Bb', '3211'],
+    ['E', '4442'],
+    ['Ab', '5343'],
   ])('ukulele %s → %s', (symbol, expected) => {
     expect(best(symbol, 'ukulele')).toBe(expected);
   });
@@ -95,6 +97,7 @@ describe('findFingerings', () => {
     ['G', '0000'],
     ['D', '0234'],
     ['C', '2012'],
+    ['B', '4444'],
   ])('cavaquinho %s → %s', (symbol, expected) => {
     expect(best(symbol, 'cavaquinho')).toBe(expected);
   });
@@ -115,6 +118,12 @@ describe('findFingerings', () => {
         }
       }
     }
+  });
+
+  it('offers different hands, not the same one with fewer strings', () => {
+    expect(findFingerings('G', 'guitar').map(({ frets }) => shape(frets))).not.toContain('32000x');
+    // Without the barre it is another, easier, way to play.
+    expect(findFingerings('F', 'guitar').map(({ frets }) => shape(frets))).toContain('xx3211');
   });
 
   it('returns nothing for text that is not a chord', () => {

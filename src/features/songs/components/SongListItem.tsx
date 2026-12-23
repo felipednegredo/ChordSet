@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { displayKey } from '../../chords';
 import { KeyBadge } from './KeyBadge';
+import { MatchLine } from './MatchLine';
 import { SongTape } from './SongTape';
 import { AppText, IconButton } from '../../../components';
 import { spacing, useTheme } from '../../../theme';
@@ -11,7 +12,8 @@ import type { SongSummary } from '../../../types';
 export interface SongListItemProps {
   song: SongSummary;
   onPress: (song: SongSummary) => void;
-  onToggleFavorite: (song: SongSummary) => void;
+  /** Without it, the row has no star. */
+  onToggleFavorite?: (song: SongSummary) => void;
 }
 
 export const SongListItem = memo(function SongListItem({
@@ -26,7 +28,7 @@ export const SongListItem = memo(function SongListItem({
       <Pressable
         onPress={() => onPress(song)}
         accessibilityRole="button"
-        accessibilityLabel={`${song.title}${song.artist ? `, ${song.artist}` : ''}, tom ${key}${song.capo ? `, capo ${song.capo}` : ''}`}
+        accessibilityLabel={`${song.title}${song.artist ? `, ${song.artist}` : ''}, tom ${key}${song.capo ? `, capo ${song.capo}` : ''}${song.match ? `. Na letra: ${song.match.line}` : ''}`}
         style={({ pressed }) => [styles.main, pressed && { backgroundColor: colors.raised }]}
       >
         <KeyBadge musicalKey={key} capo={song.capo} />
@@ -34,7 +36,9 @@ export const SongListItem = memo(function SongListItem({
           <AppText variant="bodyStrong" numberOfLines={2}>
             {song.title}
           </AppText>
-          {song.artist ? (
+          {song.match ? (
+            <MatchLine match={song.match} />
+          ) : song.artist ? (
             <AppText variant="caption" color="textMuted" numberOfLines={1}>
               {song.artist}
             </AppText>
@@ -42,12 +46,14 @@ export const SongListItem = memo(function SongListItem({
           <SongTape content={song.content} />
         </View>
       </Pressable>
-      <IconButton
-        icon={song.favorite ? 'star' : 'star-outline'}
-        color={song.favorite ? colors.chord : colors.textMuted}
-        onPress={() => onToggleFavorite(song)}
-        accessibilityLabel={`${song.favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}: ${song.title}`}
-      />
+      {onToggleFavorite ? (
+        <IconButton
+          icon={song.favorite ? 'star' : 'star-outline'}
+          color={song.favorite ? colors.chord : colors.textMuted}
+          onPress={() => onToggleFavorite(song)}
+          accessibilityLabel={`${song.favorite ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}: ${song.title}`}
+        />
+      ) : null}
     </View>
   );
 });

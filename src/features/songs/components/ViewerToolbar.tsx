@@ -20,6 +20,7 @@ export interface ViewOptions {
   showChords: boolean;
   showDiagrams: boolean;
   simplifyChords: boolean;
+  showDegrees: boolean;
   leftHanded: boolean;
   chordInstrument: ChordInstrumentId;
 }
@@ -39,6 +40,8 @@ export interface ViewerToolbarProps {
   onResetKey: () => void;
   capo: number;
   onCapoChange: (capo: number) => void;
+  /** Where the capo makes the song easier, rendered only while its panel is open. */
+  capoAdvice: React.ReactNode;
   fontSize: number;
   onFontSizeChange: (size: number) => void;
   view: ViewOptions;
@@ -134,20 +137,25 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
         );
       case 'capo':
         return (
-          <View style={styles.panelRow}>
-            <Stepper
-              label="Capotraste"
-              value={props.capo === 0 ? 'Sem' : `${props.capo}ª`}
-              onDecrement={() => props.onCapoChange(props.capo - 1)}
-              onIncrement={() => props.onCapoChange(props.capo + 1)}
-              decrementDisabled={props.capo <= 0}
-              incrementDisabled={props.capo >= MAX_CAPO}
-              decrementLabel="Diminuir capo"
-              incrementLabel="Aumentar capo"
-            />
-            <AppText variant="caption" color="textMuted" style={styles.hint}>
-              Formas em {props.shapesKey}
-            </AppText>
+          <View style={compact ? styles.compactCapo : styles.capoPanel}>
+            <View style={styles.panelRow}>
+              <Stepper
+                label="Capotraste"
+                value={props.capo === 0 ? 'Sem' : `${props.capo}ª`}
+                onDecrement={() => props.onCapoChange(props.capo - 1)}
+                onIncrement={() => props.onCapoChange(props.capo + 1)}
+                decrementDisabled={props.capo <= 0}
+                incrementDisabled={props.capo >= MAX_CAPO}
+                decrementLabel="Diminuir capo"
+                incrementLabel="Aumentar capo"
+              />
+              {compact ? null : (
+                <AppText variant="caption" color="textMuted" style={styles.hint}>
+                  Formas em {props.shapesKey}
+                </AppText>
+              )}
+            </View>
+            <View style={compact && styles.flex}>{props.capoAdvice}</View>
           </View>
         );
       case 'scroll':
@@ -207,11 +215,11 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
                 accessibilityLabel="Simplificar acordes"
               />
               <Chip
-                label="Canhoto"
-                icon="hand-left-outline"
-                selected={view.leftHanded}
-                onPress={() => onViewChange({ leftHanded: !view.leftHanded })}
-                accessibilityLabel="Diagramas para canhoto"
+                label="Graus"
+                icon="podium-outline"
+                selected={view.showDegrees}
+                onPress={() => onViewChange({ showDegrees: !view.showDegrees })}
+                accessibilityLabel="Mostrar os acordes em graus"
               />
             </View>
             {view.showDiagrams ? (
@@ -224,6 +232,13 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
                     onPress={() => onViewChange({ chordInstrument: instrument.id })}
                   />
                 ))}
+                <Chip
+                  label="Canhoto"
+                  icon="hand-left-outline"
+                  selected={view.leftHanded}
+                  onPress={() => onViewChange({ leftHanded: !view.leftHanded })}
+                  accessibilityLabel="Diagramas para canhoto"
+                />
               </View>
             ) : null}
           </View>
@@ -331,6 +346,8 @@ const styles = StyleSheet.create({
   compactTool: { flexDirection: 'row', minHeight: TOUCH_TARGET, gap: spacing.sm },
   hidden: { display: 'none' },
   hint: { maxWidth: 140 },
+  capoPanel: { gap: spacing.md },
+  compactCapo: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg, paddingRight: spacing.sm },
   viewPanel: { gap: spacing.md },
   tools: {
     flexDirection: 'row',
