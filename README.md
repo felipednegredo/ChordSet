@@ -2,12 +2,13 @@
 
 Aplicativo para músicos: **cifras**, **repertórios (setlists)** e **afinador**, pensado para ensaios, cultos e apresentações. Funciona offline (a internet só é usada para importar uma cifra a partir de um link); os dados ficam no aparelho.
 
-- **Cifras** — biblioteca local com busca por título/artista, favoritas, transposição (maior/menor, sustenidos, bemóis, sétimas, baixo invertido), capo, tamanho de fonte, mostrar/esconder acordes, rolagem automática com velocidade ajustável e leitura com controles ocultos (toque na cifra).
+- **Cifras** — biblioteca local com busca por título, artista, verso ou acordes, favoritas, recentes, transposição (maior/menor, sustenidos, bemóis, sétimas, baixo invertido), capo, tamanho de fonte, mostrar/esconder acordes, rolagem automática com velocidade ajustável e leitura com controles ocultos (toque na cifra).
+- **Harmonia** — sugestão de casa do capo com menos pestanas, cifra em graus (`1 5/7 6m7`), diagramas para violão, ukulele e cavaquinho e dicionário de acordes, que mostra em quais das suas cifras cada acorde aparece.
 - **Formato** — parser próprio inspirado no [ChordPro](https://www.chordpro.org/) (`[G]Grande é o Senhor`, `{title: …}`, `{soc}`/`{eoc}` …). Também aceita cifras coladas no formato "acordes em cima da letra" e converte para ChordPro sem perder compassos, repetições ou comentários.
 - **Modo palco** — fundo preto, letra sem distrações, botões altos para avançar a página e passar à próxima música do repertório, rolagem e trava contra toque acidental.
 - **Importação** — por link, por foto (Android), colando o texto ou pelo menu **Compartilhar** do Android. O app se identifica e não insiste quando o site recusa: oferece abrir no navegador e trazer o texto.
 - **Cópia de segurança** — em Ajustes, salva e restaura um arquivo `.chordset` com cifras, repertórios e ajustes. O que é excluído fica 30 dias na lixeira.
-- **Repertórios** — músicas em ordem, com tom e capo específicos por repertório (sem alterar a biblioteca), reordenação e navegação anterior/próxima dentro da cifra.
+- **Repertórios** — músicas em ordem, com tom, capo e nota próprios (sem alterar a biblioteca), troca de tom direto na lista, cópia de um repertório inteiro, reordenação e navegação anterior/próxima dentro da cifra.
 - **Afinador** — cromático (12 notas, Hz, cents, indicador abaixo/afinado/acima) e violão (E2 A2 D3 G3 B3 E4, automático ou corda fixa). Captura PCM do microfone com `expo-audio` e detecta a frequência com o algoritmo **YIN** implementado em TypeScript, sem WebView e sem bibliotecas GPL. Referência A4 ajustável (padrão 440 Hz).
 - **Tema escuro e claro**, botões grandes e layout limitado em largura para tablets/estantes de partitura.
 
@@ -89,15 +90,17 @@ app/                          # Rotas (Expo Router) — só reexportam telas de 
   song/[id].tsx               # Visualização (param opcional entryId = modo repertório)
   song/new.tsx, song/edit.tsx, song/add-to-repertoire.tsx
   repertoire/[id].tsx         # Repertório
-  repertoire/new.tsx, edit.tsx, add-songs.tsx, entry.tsx (tom/capo da música no repertório)
+  repertoire/new.tsx, edit.tsx, add-songs.tsx, entry.tsx (tom, capo e nota da música no repertório)
+  chords.tsx                  # Dicionário de acordes (param opcional chord)
   settings.tsx, trash.tsx
 modules/                      # módulos nativos locais: chord-photo (OCR), shared-text (Compartilhar)
 src/
   components/                 # UI reutilizável (AppText, Button, Chip, Stepper, KeyPicker, …)
   database/                   # migrations.ts, migrate.ts, rows.ts (mappers), seed.ts, useRepositories.ts
   features/
-    chords/                   # Lógica pura: chord.ts, notes.ts, transpose.ts, keys.ts, parser.ts, sheet.ts
-    songs/                    # songRepository, validação, playback (tom/capo), hooks, componentes, telas
+    chords/                   # Lógica pura: chord.ts, notes.ts, transpose.ts, keys.ts, parser.ts, sheet.ts,
+                              # diagrams.ts (posições), degrees.ts (graus); tela do dicionário
+    songs/                    # songRepository, songSearch, capoAdvisor, playback (tom/capo), hooks, componentes, telas
     repertoires/              # repertoireRepository, reorder, componentes, telas
     tuner/                    # yin.ts, frequency.ts, notes.ts, pcm.ts, analyzer.ts, guitar.ts, useTuner.ts
     backup/                   # cópia .chordset, lixeira, aviso de cópia
@@ -125,11 +128,11 @@ eas.json                               # perfis development / preview / producti
 
 ### Banco de dados
 
-| Tabela             | Campos                                                                                                                               |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
-| `songs`            | id, title, artist, original_key, current_key, capo, content, rhythm, tempo, source_url, favorite, created_at, updated_at, deleted_at |
-| `repertoires`      | id, name, date, created_at, updated_at, deleted_at                                                                                   |
-| `repertoire_songs` | id, repertoire_id → repertoires (cascade), song_id → songs (cascade), position, key, capo                                            |
+| Tabela             | Campos                                                                                                                                               |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `songs`            | id, title, artist, original_key, current_key, capo, content, rhythm, tempo, source_url, favorite, last_opened_at, created_at, updated_at, deleted_at |
+| `repertoires`      | id, name, date, created_at, updated_at, deleted_at                                                                                                   |
+| `repertoire_songs` | id, repertoire_id → repertoires (cascade), song_id → songs (cascade), position, key, capo, note                                                      |
 
 Para alterar o schema, **adicione** uma nova migration em `src/database/migrations.ts` com a próxima versão (nunca edite uma já publicada). Todas as pendentes rodam em uma única transação, depois de uma cópia do banco: se uma falhar, nada muda.
 
@@ -224,11 +227,13 @@ Não há variáveis de ambiente necessárias para rodar o app: não existe backe
 npm test
 ```
 
-Cobrem transposição de acordes, parser ChordPro (inclusive "acordes em cima da letra"), frequência ↔ nota, cents, YIN (senoides e tons com harmônicos, silêncio e ruído), pipeline de streaming do analisador, lógica de tom/capo, validação, utilitários e, com o SQLite embutido no Node (**22.13+**), migrations, lixeira, repertórios e cópia de segurança.
+Cobrem transposição de acordes, posições dos 60 acordes mais usados, graus, sugestão de capo, busca na biblioteca, parser ChordPro (inclusive "acordes em cima da letra"), frequência ↔ nota, cents, YIN (senoides e tons com harmônicos, silêncio e ruído), pipeline de streaming do analisador, lógica de tom/capo, validação, utilitários e, com o SQLite embutido no Node (**22.13+**), migrations, lixeira, repertórios e cópia de segurança.
 
 ## Limitações conhecidas
 
 - O afinador depende do `useAudioStream` do expo-audio (SDK 57). Em ambientes muito ruidosos a detecção automática de corda pode oscilar; use a corda fixa.
+- As posições dos acordes são escolhidas por cálculo e aguardam a [revisão de um músico](docs/product-evolution/diagramas-60-acordes.md).
+- A sugestão de capo conta pestanas; não avalia outras dificuldades, como aberturas grandes.
 - Reordenação de músicas no repertório usa botões ↑/↓ (sem arrastar-e-soltar).
 - Importação de arquivos `.cho`/`.chopro` ainda não tem tela (o parser e `toChordPro` já suportam).
 - Sem sincronização entre aparelhos: use a cópia de segurança antes de desinstalar ou trocar de celular.
