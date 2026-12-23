@@ -37,6 +37,7 @@ import { getSongFormErrors, type SongFormErrors } from '../songValidation';
 
 import { soundingKeyOf } from '../sheetHints';
 import { hostOf, type ImportedSong, readSharedText } from '../webImport';
+import { CifraSearch } from './CifraSearch';
 import { canReadPhotos, PhotoImport, type PhotoSong } from './PhotoImport';
 import { WebImportCard } from './WebImportCard';
 
@@ -245,6 +246,9 @@ export function SongForm({
             value={source}
             onChange={setSource}
           />
+        ) : null}
+        {source === 'link' && !link ? (
+          <CifraSearch initialText={`${value.title} ${value.artist}`.trim()} />
         ) : null}
         {source === 'link' ? (
           <WebImportCard
