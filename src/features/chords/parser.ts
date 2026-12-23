@@ -1,4 +1,5 @@
 import { isChordToken, isNeutralToken } from './chord';
+import { chordAnchor } from './syllables';
 import type {
   ChordSegment,
   ChordSheet,
@@ -20,7 +21,8 @@ import type {
  *                              {start_of_chorus: Refrão 2} {start_of_chorus label="Refrão 2"}
  *  - Section labels:           [Refrão]   [Intro] G D Em C
  *  - Bars and repeats:         ||: G D | Em C :||   (G D) (2x)
- *  - Chords over lyrics:       plain chord line followed by a lyric line (common in pasted cifras)
+ *  - Chords over lyrics:       plain chord line followed by a lyric line (common in pasted cifras);
+ *                              each chord goes to the start of the syllable below it
  *  - Annotations:              [*(2x)] is shown above the lyrics but is not a chord
  *  - Comment lines:            # this line is not shown
  */
@@ -214,9 +216,29 @@ export function parseInlineChords(line: string): ChordSegment[] {
   return segments;
 }
 
+/** Moves each chord to the syllable it is played on, never past or onto the one before it. */
+function anchorChords(sorted: PositionedChord[], lyrics: string): PositionedChord[] {
+  let previous = -1;
+  return sorted.map(({ chord, column }) => {
+    const anchor = chordAnchor(lyrics, column);
+    // Two chords on the same syllable: the second one stays where it was written.
+    previous = anchor > previous ? anchor : Math.max(column, previous);
+    return { chord, column: previous };
+  });
+}
+
 /** Merges a chord line placed above a lyric line into inline segments. */
-export function mergeChordsOverLyrics(chords: PositionedChord[], lyrics: string): ChordSegment[] {
-  const sorted = [...chords].sort((a, b) => a.column - b.column);
+export function mergeChordsOverLyrics(chords: PositionedChord[], text: string): ChordSegment[] {
+  const sorted = anchorChords(
+    [...chords].sort((a, b) => a.column - b.column),
+    text,
+  );
+  // A chord after the last word is played after it, so it does not touch the word.
+  const hasTrailing = sorted.some(({ column }) => column >= text.length);
+  const lyrics = hasTrailing ? `${text} ` : text;
+  if (hasTrailing) {
+    for (const item of sorted) if (item.column >= text.length) item.column = lyrics.length;
+  }
   const segments: ChordSegment[] = [];
   const firstColumn = sorted[0]?.column ?? 0;
 

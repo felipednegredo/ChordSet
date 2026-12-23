@@ -214,6 +214,43 @@ describe('normalizeToChordPro', () => {
     );
   });
 
+  it.each([
+    ['  D          Bm    A', 'Quem é como Tu, Jesus', '[D]Quem é como [Bm]Tu, Je[A]sus'],
+    ['     G                  D', 'Não há ninguém além de Ti', 'Não [G]há ninguém além de [D]Ti'],
+    ['            Bm           A', 'Que é manso e humilde assim', 'Que é manso [Bm]e humilde as[A]sim'],
+    [
+      '     G                    A  D/F#',
+      'Não há ninguém igual a Ti',
+      'Não [G]há ninguém igual a Ti [A] [D/F#]',
+    ],
+    ['     Bm  A', 'Não há', 'Não [Bm]há [A]'],
+    ['        G7M       A', 'Maravilhoso, admirável', 'Maravi[G7M]lhoso, admi[A]rável'],
+    ['        D/F#      Bm  A', 'Tão sublime, glorioso', 'Tão su[D/F#]blime, glori[Bm]oso [A]'],
+    ['        G7M              A', 'Tua presença é mais desejável', 'Tua pre[G7M]sença é mais dese[A]jável'],
+    [
+      '              Bm       A    G',
+      'Melhor que a vida é o teu amor',
+      'Melhor que a [Bm]vida é o [A]teu a[G]mor',
+    ],
+    ['A      D/F#', '  Não há', '[A]  Não [D/F#]há'],
+    ['          Bm  A', 'Não há igual', 'Não há i[Bm]gual [A]'],
+    ['Em          D      A', 'Ah, como espero o dia', '[Em]Ah, como es[D]pero o [A]dia'],
+    [
+      '              Em    D/F#         A',
+      'Em que a alegria enfim será completa',
+      'Em que a ale[Em]gria en[D/F#]fim será com[A]pleta',
+    ],
+    ['G D', 'Sol', '[G]So[D]l'],
+    ['    G', 'cima da mesa', 'cima [G]da mesa'],
+  ])('puts the chords of "%s" on the syllables of "%s"', (chords, lyrics, expected) => {
+    const source = `${chords}\n${lyrics}`;
+    expect(normalizeToChordPro(source)).toBe(expected);
+    expect(hasSameText(source, expected)).toBe(true);
+    expect(normalizeToChordPro(expected)).toBe(expected);
+    // What is shown is the same before and after converting.
+    expect(parseChordSheet(source)).toEqual(parseChordSheet(expected));
+  });
+
   it('round-trips inline ChordPro', () => {
     const source = '[G]Grande é o Senhor\n{start_of_chorus}\n[C]Digno\n{end_of_chorus}';
     expect(normalizeToChordPro(source)).toBe(source);
@@ -235,7 +272,7 @@ describe('content is never lost', () => {
 
   it('keeps signs written above a lyric as annotations', () => {
     const converted = normalizeToChordPro('G     | D  (2x)\nQuando a noite');
-    expect(converted).toBe('[G]Quando[*|] a[D] no[*(2x)]ite');
+    expect(converted).toBe('[G]Quando [*|]a [D]no[*(2x)]ite');
     expect(collectChords(parseChordSheet(converted))).toEqual(['G', 'D']);
     expect(transposeSheet(parseChordSheet(converted), 2)).toMatchObject({
       sections: [
