@@ -46,12 +46,14 @@ O que **não** entra como coleta:
 
 ## Permissões
 
-| Permissão                          | Uso                                                | Quando é pedida            |
-| ---------------------------------- | -------------------------------------------------- | -------------------------- |
-| `RECORD_AUDIO`                     | Afinador, ritmo e treino                           | Ao iniciar o microfone     |
-| `CAMERA`                           | Fotografar uma cifra                               | Ao tocar em **Fotografar** |
-| `INTERNET`, `ACCESS_NETWORK_STATE` | Importar por link; ML Kit                          | Não é pedida               |
-| `MODIFY_AUDIO_SETTINGS`, `VIBRATE` | Sessão de áudio do afinador; vibrar quando afinado | Não é pedida               |
+| Permissão                                       | Uso                                                                         | Quando é pedida            |
+| ----------------------------------------------- | --------------------------------------------------------------------------- | -------------------------- |
+| `RECORD_AUDIO`                                  | Afinador, ritmo e treino                                                    | Ao iniciar o microfone     |
+| `CAMERA`                                        | Fotografar uma cifra                                                        | Ao tocar em **Fotografar** |
+| `INTERNET`, `ACCESS_NETWORK_STATE`              | Importar por link; ML Kit                                                   | Não é pedida               |
+| `MODIFY_AUDIO_SETTINGS`, `VIBRATE`, `WAKE_LOCK` | Sessão de áudio do afinador; vibrar quando afinado; incluída por biblioteca | Não é pedida               |
+
+Lista conferida no manifesto final da versão de release. Por causa de `CAMERA` e `RECORD_AUDIO`, o Play não oferece o app a aparelhos sem câmera traseira ou sem microfone.
 
 ## Direitos autorais
 
