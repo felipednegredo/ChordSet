@@ -57,6 +57,7 @@
     "doctor": "expo-doctor",
     "prebuild:android": "expo prebuild --platform android --clean --no-install",
     "android:apk": "npm run prebuild:android && cd android && ./gradlew assembleRelease",
+    "android:aab": "npm run prebuild:android && cd android && ./gradlew bundleRelease",
     "android:apk:debug": "npm run prebuild:android && cd android && ./gradlew assembleDebug",
     "eas:build:dev": "eas build --platform android --profile development",
     "eas:build:preview": "eas build --platform android --profile preview",
