@@ -1,4 +1,5 @@
-import { isChordToken, isNeutralToken } from './chord';
+import { isAnnotation, isChordToken, isNeutralToken } from './chord';
+import { labelKind } from './sectionKind';
 import { chordAnchor } from './syllables';
 import type {
   ChordSegment,
@@ -19,6 +20,7 @@ import type {
  *  - Directives:               {title: ...} {t: ...} {artist: ...} {key: ...} {capo: ...}
  *                              {comment: ...} {c: ...} {soc}/{eoc} {sov}/{eov} {sob}/{eob} {sot}/{eot}
  *                              {start_of_chorus: Refrão 2} {start_of_chorus label="Refrão 2"}
+ *                              {start_of_part: Pré-refrão}/{end_of_part} for any other named part
  *  - Section labels:           [Refrão]   [Intro] G D Em C
  *  - Bars and repeats:         ||: G D | Em C :||   (G D) (2x)
  *  - Chords over lyrics:       plain chord line followed by a lyric line (common in pasted cifras);
@@ -59,6 +61,7 @@ const SECTION_START: Record<string, SectionKind> = {
   start_of_intro: 'intro',
   start_of_solo: 'solo',
   start_of_tab: 'tab',
+  start_of_part: 'default',
 };
 
 const SECTION_END = new Set([
@@ -68,6 +71,7 @@ const SECTION_END = new Set([
   'end_of_intro',
   'end_of_solo',
   'end_of_tab',
+  'end_of_part',
 ]);
 
 const DEFAULT_SECTION_LABELS: Record<SectionKind, string | null> = {
@@ -312,7 +316,7 @@ export function parseChordSheet(source: string): ChordSheet {
   const pushLine = (line: SheetLine) => current.lines.push(line);
   const closeSection = () => {
     while (current.lines[current.lines.length - 1]?.kind === 'empty') current.lines.pop();
-    if (current.lines.length > 0 || current.kind !== 'default') {
+    if (current.lines.length > 0 || current.kind !== 'default' || current.label) {
       if (pendingBreak) current.breakBefore = pendingBreak;
       pendingBreak = undefined;
       sections.push(current);
@@ -441,7 +445,8 @@ function serializeLine(line: SheetLine): string {
   }
 }
 
-const SECTION_DIRECTIVES: Record<Exclude<SectionKind, 'default'>, [string, string]> = {
+const SECTION_DIRECTIVES: Record<SectionKind, [string, string]> = {
+  default: ['start_of_part', 'end_of_part'],
   verse: ['start_of_verse', 'end_of_verse'],
   chorus: ['start_of_chorus', 'end_of_chorus'],
   bridge: ['start_of_bridge', 'end_of_bridge'],
@@ -470,53 +475,121 @@ export function toChordPro(sheet: ChordSheet, options: { includeMetadata?: boole
 
   sheet.sections.forEach((section) => {
     if (section.breakBefore) out.push(`{${section.breakBefore}}`);
-    if (section.kind !== 'default') {
-      const [start] = SECTION_DIRECTIVES[section.kind];
+    const isNamed = section.kind !== 'default' || section.label !== null;
+    const [start, end] = SECTION_DIRECTIVES[section.kind];
+    if (isNamed) {
       const hasCustomLabel = section.label && section.label !== DEFAULT_SECTION_LABELS[section.kind];
       out.push(hasCustomLabel ? `{${start}: ${section.label}}` : `{${start}}`);
     }
     section.lines.forEach((line) => out.push(serializeLine(line)));
-    if (section.kind !== 'default') out.push(`{${SECTION_DIRECTIVES[section.kind][1]}}`);
+    if (isNamed) out.push(`{${end}}`);
   });
 
   return out.join('\n');
 }
 
+/** Text of a label that can become a section: "[Refrão] (2x)" is named "Refrão (2x)". */
+function sectionLabel(line: string): { name: string; chords: ChordLine | null; indent: number } | null {
+  const found = parseLeadingLabel(line);
+  if (!found || !found.label || isAnnotation(found.label)) return null;
+  const rest = found.rest.trim();
+  if (found.line.chords.length === 0) {
+    return { name: rest ? `${found.label} ${rest}` : found.label, chords: null, indent: 0 };
+  }
+  return { name: found.label, chords: found.line, indent: line.length - rest.length };
+}
+
 /**
  * Converts any supported input (including chords-over-lyrics) to inline ChordPro.
- * Works on the text itself: only chord lines change, everything else is copied as typed.
+ * Works on the text itself: chord lines get their chords inline, labels such as
+ * "[Refrão]" become sections ({start_of_chorus: Refrão}) and everything else is
+ * copied as typed.
  */
 export function normalizeToChordPro(source: string): string {
   const lines = source.replace(/\r\n?/g, '\n').split('\n');
   const out: string[] = [];
-  let inTab = false;
+  /** Section already written with directives: its lines are never moved to another section. */
+  let written: string | null = null;
+  /** Directive that ends the section opened by a label. */
+  let pendingEnd: string | null = null;
+  /** Width of "[Solo] " before the chords, removed from the lines aligned under them. */
+  let indent = 0;
+
+  const closeLabelled = () => {
+    if (!pendingEnd) return;
+    let end = out.length;
+    while (out[end - 1] === '') end -= 1;
+    out.splice(end, 0, `{${pendingEnd}}`);
+    pendingEnd = null;
+  };
 
   for (let i = 0; i < lines.length; i += 1) {
-    const line = cleanLine(lines[i]);
+    let line = cleanLine(lines[i]);
     const directive = parseDirective(line);
-    if (directive?.name === 'start_of_tab') inTab = true;
-    else if (directive && (directive.name in SECTION_START || SECTION_END.has(directive.name))) inTab = false;
-    const label = inTab || directive ? null : /^(\s*\[[^\]]+\]\s*)(\S.*)$/.exec(line);
-    const plain = inTab || directive ? null : readChordLine(line);
 
+    if (directive) {
+      const { name } = directive;
+      const isEnd = SECTION_END.has(name);
+      if (name in SECTION_START || isEnd || ['chorus', 'column_break', 'new_page'].includes(name)) {
+        closeLabelled();
+        if (name !== 'chorus') written = name in SECTION_START ? name : null;
+      }
+      out.push(line);
+      continue;
+    }
+    if (written === 'start_of_tab') {
+      out.push(line);
+      continue;
+    }
+
+    const label = written ? null : sectionLabel(line);
+    if (label) {
+      closeLabelled();
+      const [start, end] = SECTION_DIRECTIVES[labelKind(label.name)];
+      out.push(`{${start}: ${label.name}}`);
+      if (label.chords) out.push(bracketChords(label.chords));
+      pendingEnd = end;
+      indent = label.indent;
+      // The label no longer needs a blank line to stand out.
+      while (i + 1 < lines.length && lines[i + 1].trim() === '') {
+        if (label.chords) break;
+        i += 1;
+      }
+      continue;
+    }
+
+    const isAligned = indent > 0 && line.trim() !== '' && line.slice(0, indent).trim() === '';
+    if (!isAligned || !(isChordLine(line) || readInlineChordLine(line))) indent = 0;
+    const plain = readChordLine(line);
     if (plain && plain.chords.length > 0) {
       const next = lines[i + 1];
       if (isLyricBelow(next)) {
         out.push(serializeSegments(mergeChordsOverLyrics(chordsAbove(plain), cleanLine(next))));
         i += 1;
+        indent = 0;
       } else {
-        out.push(bracketChords(plain));
+        out.push(bracketChords(plain).slice(indent));
       }
       continue;
     }
-    const afterLabel = label && parseLeadingLabel(line) ? readChordLine(label[2]) : null;
-    out.push(label && afterLabel ? label[1] + bracketChords(afterLabel) : line);
+    line = line.slice(indent);
+    const inner = /^(\s*\[[^\]]+\]\s*)(\S.*)$/.exec(line);
+    const afterLabel = inner && parseLeadingLabel(line) ? readChordLine(inner[2]) : null;
+    out.push(inner && afterLabel ? inner[1] + bracketChords(afterLabel) : line);
   }
+  closeLabelled();
   return out.join('\n');
 }
 
-/** True when both texts have the same letters, ignoring spaces, brackets and order. */
+/** True when both texts have the same letters, ignoring spaces, brackets, order and how sections are marked. */
 export function hasSameText(a: string, b: string): boolean {
-  const letters = (text: string) => [...text.replace(/[\s[\]*]/g, '')].sort().join('');
+  const letters = (text: string) =>
+    [
+      ...text
+        .replace(/^[ \t]*\{(?:start|end)_of_\w+(?::(.*))?\}[ \t]*$/gm, (_, label?: string) => label ?? '')
+        .replace(/[\s[\]*]/g, ''),
+    ]
+      .sort()
+      .join('');
   return letters(a) === letters(b);
 }

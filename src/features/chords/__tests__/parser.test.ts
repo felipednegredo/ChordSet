@@ -8,12 +8,12 @@ import {
 } from '../parser';
 import {
   collectChords,
-  labelKind,
   simplifySheet,
   splitLabelledSections,
   toDisplayWords,
   transposeSheet,
 } from '../sheet';
+import { labelKind } from '../sectionKind';
 
 const SAMPLE = `{title: Grande é o Senhor}
 {artist: Exemplo}
@@ -257,12 +257,61 @@ describe('normalizeToChordPro', () => {
   });
 });
 
+/** What the screen draws: sections with their names, without blank lines. */
+const shown = (source: string) =>
+  splitLabelledSections(parseChordSheet(source)).sections.map(({ lines, ...section }) => ({
+    ...section,
+    lines: lines.filter((line) => line.kind !== 'empty'),
+  }));
+
+describe('labels become sections when converting', () => {
+  it.each([
+    [
+      'known and unknown names',
+      '[Refrão Final]\n\nG\nSol\n\n[Pré-refrão]\n\nD\nLá\n',
+      '{start_of_chorus: Refrão Final}\n[G]Sol\n{end_of_chorus}\n\n{start_of_part: Pré-refrão}\n[D]Lá\n{end_of_part}\n',
+    ],
+    [
+      'chords next to the name',
+      '[Solo] G  A\n       D  Bm\n\n[Ponte]\nletra',
+      '{start_of_solo: Solo}\n[G]  [A]\n[D]  [Bm]\n{end_of_solo}\n\n{start_of_bridge: Ponte}\nletra\n{end_of_bridge}',
+    ],
+    [
+      'tablature',
+      '[Tab - Solo]\n\n   [G]\n{start_of_tab}\nE|--3--|\n[x]\n{end_of_tab}\n\n[Ponte]\nG\nSol',
+      '{start_of_part: Tab - Solo}\n   [G]\n{end_of_part}\n{start_of_tab}\nE|--3--|\n[x]\n{end_of_tab}\n\n{start_of_bridge: Ponte}\n[G]Sol\n{end_of_bridge}',
+    ],
+    ['repeats', '[Refrão] (2x)', '{start_of_chorus: Refrão (2x)}\n{end_of_chorus}'],
+    ['sections already written', '{soc}\n[Refrão]\n[G]oi\n{eoc}', '{soc}\n[Refrão]\n[G]oi\n{eoc}'],
+    [
+      'page breaks',
+      '[Refrão]\n[G]oi\n\n{new_page}\n[D]oi',
+      '{start_of_chorus: Refrão}\n[G]oi\n{end_of_chorus}\n\n{new_page}\n[D]oi',
+    ],
+  ])('%s', (_, source, expected) => {
+    expect(normalizeToChordPro(source)).toBe(expected);
+    expect(hasSameText(source, expected)).toBe(true);
+    expect(normalizeToChordPro(expected)).toBe(expected);
+  });
+
+  it('shows the same parts before and after', () => {
+    const source =
+      '[Intro] D  G\n\n[Primeira Parte]\n\nD\nQuem\n\n[Refrão]\n\nG\nSol\n\n[Tab - Solo]\n\n[G]\n{sot}\nE|-3-|\n{eot}\n\n[Final]\nD\nfim';
+    expect(shown(normalizeToChordPro(source))).toEqual(shown(source));
+  });
+
+  it('exports a part with any name', () => {
+    const source = '{start_of_part: Final}\n[G]Sol\n{end_of_part}';
+    expect(toChordPro(parseChordSheet(source))).toBe(source);
+  });
+});
+
 describe('content is never lost', () => {
   it('keeps bars, repeats and spacing of a labelled chord line', () => {
     const converted = normalizeToChordPro('[Intro] G D | Em C (2x)');
-    expect(converted).toBe('[Intro] [G] [D] | [Em] [C] (2x)');
+    expect(converted).toBe('{start_of_intro: Intro}\n[G] [D] | [Em] [C] (2x)\n{end_of_intro}');
     expect(normalizeToChordPro(converted)).toBe(converted);
-    expect(parseChordSheet(converted)).toEqual(parseChordSheet('[Intro] G D | Em C (2x)'));
+    expect(shown(converted)).toEqual(shown('[Intro] G D | Em C (2x)'));
   });
 
   it('keeps comments, unknown directives and blank lines as typed', () => {
@@ -330,6 +379,7 @@ describe('content is never lost', () => {
       expect(hasSameText(source, converted)).toBe(true);
       expect(collectChords(parseChordSheet(converted))).toEqual(collectChords(parseChordSheet(source)));
       expect(normalizeToChordPro(converted)).toBe(converted);
+      expect(shown(converted)).toEqual(shown(source));
     }
   });
 });

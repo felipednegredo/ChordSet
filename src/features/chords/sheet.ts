@@ -1,7 +1,8 @@
 import { parseChord } from './chord';
 import { simplifyChord } from './harmony';
+import { labelKind } from './sectionKind';
 import { type Spelling, spellChord } from './spelling';
-import type { ChordSegment, ChordSheet, SectionKind, SheetLine, SheetSection } from './types';
+import type { ChordSegment, ChordSheet, SheetLine, SheetSection } from './types';
 
 /** Returns a new sheet with `map` applied to every chord. The input is not mutated. */
 export function mapSheetChords(sheet: ChordSheet, map: (chord: string) => string): ChordSheet {
@@ -43,21 +44,6 @@ export function transposeSheet(
 /** Replaces extended chords with basic triads (see {@link simplifyChord}). */
 export function simplifySheet(sheet: ChordSheet): ChordSheet {
   return mapSheetChords(sheet, simplifyChord);
-}
-
-const LABEL_KINDS: [RegExp, SectionKind][] = [
-  [/^(?:refr[aã]o|coro|chorus)\b/, 'chorus'],
-  [/^(?:ponte|bridge)\b/, 'bridge'],
-  [/^(?:solo|interl[uú]dio|instrumental|riff)\b/, 'solo'],
-  [/^(?:intro|introdu[cç][aã]o)(?![a-z])/, 'intro'],
-  [/^(?:verso|verse|estrofe|(?:primeira|segunda|terceira|quarta) (?:parte|estrofe)|parte)\b/, 'verse'],
-];
-
-/** Section meant by a label written in the text: "Refrão 2x" → chorus. */
-export function labelKind(label: string): SectionKind {
-  const text = label.trim().toLowerCase();
-  // "\b" does not see "ã" as a letter, hence the padding after the word.
-  return LABEL_KINDS.find(([pattern]) => pattern.test(`${text} `))?.[1] ?? 'default';
 }
 
 /**
