@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
 import { Icon } from './Icon';
@@ -12,10 +13,18 @@ export interface SearchFieldProps {
 
 export function SearchField({ value, onChangeText, placeholder = 'Buscar' }: SearchFieldProps) {
   const { colors } = useTheme();
+  const [focused, setFocused] = useState(false);
   return (
-    <View style={[styles.container, { backgroundColor: colors.surface, borderColor: colors.control }]}>
-      <Icon name="search" size={20} color={colors.textMuted} />
+    <View
+      style={[
+        styles.container,
+        { backgroundColor: colors.surface, borderColor: focused ? colors.tape : colors.control },
+      ]}
+    >
+      <Icon name="search" size={20} color={focused ? colors.text : colors.textMuted} />
       <TextInput
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}
@@ -47,5 +56,5 @@ const styles = StyleSheet.create({
     minHeight: 54,
     gap: spacing.sm,
   },
-  input: { flex: 1, fontFamily: fonts.text, fontSize: 16, paddingVertical: spacing.md },
+  input: { flex: 1, minHeight: 52, fontFamily: fonts.text, fontSize: 16, paddingVertical: spacing.md },
 });

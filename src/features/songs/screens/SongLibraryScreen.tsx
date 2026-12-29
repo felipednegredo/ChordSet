@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { Alert, FlatList, ScrollView, StyleSheet, View } from 'react-native';
 
 import {
-  AppText,
+  SegmentedControl,
   Chip,
   EmptyState,
   ErrorState,
@@ -22,6 +22,12 @@ import type { SongFilter, SongSearchField, SongSummary } from '../../../types';
 import { BackupReminder } from '../../backup/components/BackupReminder';
 import { UndoDeleteBar } from '../../backup/components/UndoDeleteBar';
 import { SongListItem } from '../components/SongListItem';
+
+const FILTERS: { value: SongFilter; label: string }[] = [
+  { value: 'all', label: 'Todas' },
+  { value: 'favorites', label: 'Favoritas' },
+  { value: 'recent', label: 'Recentes' },
+];
 
 const FIELDS: { value: SongSearchField; label: string }[] = [
   { value: 'all', label: 'Tudo' },
@@ -114,6 +120,7 @@ export function SongLibraryScreen() {
       <View style={styles.header}>
         <ScreenHeader
           title="Cifras"
+          summary={data ? `${data.length} ${data.length === 1 ? 'cifra' : 'cifras'}` : undefined}
           actions={
             <>
               <IconButton
@@ -137,22 +144,8 @@ export function SongLibraryScreen() {
           }
         />
         <BackupReminder />
-        <SearchField value={text} onChangeText={setText} placeholder="Título, artista ou letra" />
-        <View style={styles.filters}>
-          <Chip label="Todas" selected={filter === 'all'} onPress={() => setFilter('all')} />
-          <Chip
-            label="Favoritas"
-            icon="star"
-            selected={filter === 'favorites'}
-            onPress={() => setFilter('favorites')}
-          />
-          <Chip
-            label="Recentes"
-            icon="time-outline"
-            selected={filter === 'recent'}
-            onPress={() => setFilter('recent')}
-          />
-        </View>
+        <SearchField value={text} onChangeText={setText} placeholder="Buscar título, artista ou letra" />
+        <SegmentedControl options={FILTERS} value={filter} onChange={setFilter} />
         {text ? (
           <ScrollView
             horizontal
@@ -174,11 +167,6 @@ export function SongLibraryScreen() {
               />
             ))}
           </ScrollView>
-        ) : null}
-        {data ? (
-          <AppText variant="caption" color="textMuted" accessibilityLiveRegion="polite">
-            {data.length} {data.length === 1 ? 'cifra' : 'cifras'}
-          </AppText>
         ) : null}
       </View>
 
@@ -208,11 +196,10 @@ const styles = StyleSheet.create({
   header: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
-    gap: spacing.md,
+    paddingBottom: spacing.xs,
+    gap: spacing.sm,
   },
-  filters: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  bleed: { marginHorizontal: -spacing.lg },
+  bleed: { flexGrow: 0, marginHorizontal: -spacing.lg },
   fields: { gap: spacing.sm, paddingHorizontal: spacing.lg },
   list: { paddingBottom: spacing.xxl },
   emptyList: { flexGrow: 1 },

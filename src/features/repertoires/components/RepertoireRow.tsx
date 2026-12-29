@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Icon } from '../../../components';
 import { formatIsoDate, formatShortDate } from '../../../services/dates';
-import { spacing, useTheme } from '../../../theme';
+import { radius, spacing, useTheme } from '../../../theme';
 import type { RepertoireSummary } from '../../../types';
 
 export interface RepertoireRowProps {
@@ -14,7 +14,7 @@ export interface RepertoireRowProps {
 export const RepertoireRow = memo(function RepertoireRow({ repertoire, onPress }: RepertoireRowProps) {
   const { colors } = useTheme();
   const { date, name, songCount } = repertoire;
-  const [, month, day] = date?.split('-') ?? [];
+  const [year, month, day] = date?.split('-') ?? [];
   const songs = songCount === 0 ? 'Nenhuma música' : songCount === 1 ? '1 música' : `${songCount} músicas`;
 
   return (
@@ -28,10 +28,10 @@ export const RepertoireRow = memo(function RepertoireRow({ repertoire, onPress }
         pressed && { backgroundColor: colors.raised },
       ]}
     >
-      <View style={styles.date}>
+      <View style={[styles.date, { backgroundColor: colors.surface }]}>
         {date ? (
           <>
-            <AppText variant="title">{day}</AppText>
+            <AppText variant="heading">{day}</AppText>
             <AppText variant="caption" color="textMuted">
               {formatShortDate(date).split(' ').pop() ?? month}
             </AppText>
@@ -45,6 +45,7 @@ export const RepertoireRow = memo(function RepertoireRow({ repertoire, onPress }
           {name}
         </AppText>
         <AppText variant="caption" color="textMuted">
+          {date ? `${formatShortDate(date).split(',')[0]} · ${year} · ` : ''}
           {songs}
         </AppText>
       </View>
@@ -63,6 +64,12 @@ const styles = StyleSheet.create({
     minHeight: 76,
     borderBottomWidth: 1,
   },
-  date: { width: 44 },
+  date: {
+    minWidth: 56,
+    minHeight: 52,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: radius.control,
+  },
   text: { flex: 1, gap: spacing.xxs },
 });
