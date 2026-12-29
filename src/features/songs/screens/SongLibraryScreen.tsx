@@ -144,7 +144,16 @@ export function SongLibraryScreen() {
           }
         />
         <BackupReminder />
-        <SearchField value={text} onChangeText={setText} placeholder="Buscar título, artista ou letra" />
+        <View style={styles.searchRow}>
+          <View style={{ flex: 1 }}>
+            <SearchField value={text} onChangeText={setText} placeholder="Buscar título, artista ou letra" />
+          </View>
+          <IconButton
+            icon="share-social-outline"
+            accessibilityLabel="Compartilhar cifras"
+            onPress={() => router.push('/song/share')}
+          />
+        </View>
         <SegmentedControl options={FILTERS} value={filter} onChange={setFilter} />
         {text ? (
           <ScrollView
@@ -193,6 +202,7 @@ export function SongLibraryScreen() {
 }
 
 const styles = StyleSheet.create({
+  searchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   header: {
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
