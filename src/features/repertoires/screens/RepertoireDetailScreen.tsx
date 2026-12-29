@@ -30,7 +30,8 @@ export function RepertoireDetailScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { repertoires, songs } = useRepositories();
+  const { repertoires, songs, practice } = useRepositories();
+  const rehearsals = useAsyncResource(useCallback(() => practice.latestScores(), [practice]));
   const [sharing, setSharing] = useState(false);
   const [editing, setEditing] = useState(false);
   /** Entry whose keys are open, one at a time. */
@@ -81,7 +82,7 @@ export function RepertoireDetailScreen() {
   );
 
   const move = useCallback(
-    async (index: number, direction: -1 | 1) => {
+    async (index: number, direction: number) => {
       const next = moveItem(entries, index, index + direction);
       mutate((current) => ({ ...current, entries: next }));
       try {
@@ -198,6 +199,12 @@ export function RepertoireDetailScreen() {
                 .filter(Boolean)
                 .join(', ')}
             </AppText>
+            {!!entries.length && rehearsals.data && (
+              <AppText variant="caption" color="textMuted">
+                {entries.filter((e) => rehearsals.data?.has(e.songId)).length} de {entries.length} músicas já
+                praticadas
+              </AppText>
+            )}
             {entries.length > 0 && !editing ? (
               <View style={styles.play}>
                 <Button
@@ -221,7 +228,7 @@ export function RepertoireDetailScreen() {
             ) : null}
             {editing ? (
               <AppText variant="caption" color="textMuted">
-                Use as setas para mudar a ordem. Toque na música para ajustar tom, capo e nota.
+                Arraste pela alça ou use as setas. Toque na música para ajustar tom, capo e nota.
               </AppText>
             ) : null}
           </View>

@@ -60,13 +60,13 @@ export function TrashScreen() {
     <View key={item.id} style={[styles.item, { borderColor: colors.line }]}>
       <AppText variant="bodyStrong">{item.name}</AppText>
       <AppText variant="caption" color="textMuted">
-        {[detail, daysLeft(item, now)].filter(Boolean).join(', ')}
+        {[detail, formatIsoDate(item.deletedAt.slice(0, 10)), daysLeft(item, now)].filter(Boolean).join(', ')}
       </AppText>
       <View style={styles.actions}>
-        <Button label="Recuperar" variant="secondary" onPress={() => run(() => actions.restore(item.id))} />
+        <Button label="Recuperar" variant="primary" onPress={() => run(() => actions.restore(item.id))} />
         <Button
           label="Excluir de vez"
-          variant="danger"
+          variant="ghost"
           onPress={() =>
             confirmPurge('Excluir de vez?', `"${item.name}" não poderá ser recuperado.`, () =>
               actions.purge(item.id),
@@ -77,16 +77,19 @@ export function TrashScreen() {
     </View>
   );
 
+  const newest = (a: DeletedItem, b: DeletedItem) => b.deletedAt.localeCompare(a.deletedAt);
   return (
     <ScrollView style={{ backgroundColor: colors.background }} contentContainerStyle={styles.content}>
       {data.songs.length > 0 ? <AppText variant="heading">Cifras</AppText> : null}
-      {data.songs.map((item) => renderItem(item, item.detail, songs))}
+      {[...data.songs].sort(newest).map((item) => renderItem(item, item.detail, songs))}
       {data.repertoires.length > 0 ? <AppText variant="heading">Repertórios</AppText> : null}
-      {data.repertoires.map((item) => renderItem(item, formatIsoDate(item.detail), repertoires))}
+      {[...data.repertoires]
+        .sort(newest)
+        .map((item) => renderItem(item, formatIsoDate(item.detail), repertoires))}
       <Button
         label="Esvaziar lixeira"
         icon="trash-outline"
-        variant="danger"
+        variant="ghost"
         onPress={() =>
           confirmPurge('Esvaziar lixeira?', 'Nada do que está aqui poderá ser recuperado.', async () => {
             for (const item of data.songs) await songs.purge(item.id);

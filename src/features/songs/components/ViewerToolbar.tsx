@@ -14,7 +14,7 @@ import { radius, spacing, TOUCH_TARGET, useTheme } from '../../../theme';
 import { CHORD_INSTRUMENTS, type ChordInstrumentId, MAX_CAPO, semitonesBetweenKeys } from '../../chords';
 import { FONT_SIZE_RANGE, SCROLL_SPEED_RANGE } from '../../settings/settings';
 
-export type ToolbarPanel = 'chord' | 'key' | 'capo' | 'scroll' | 'rhythm' | 'view' | null;
+export type ToolbarPanel = 'chord' | 'key' | 'capo' | 'scroll' | 'rhythm' | 'more' | 'view' | null;
 
 export interface ViewOptions {
   showChords: boolean;
@@ -98,7 +98,8 @@ function Tool({ icon, label, value, musical, active, primary, compact, onPress }
       <AppText
         variant={primary || active ? 'label' : 'caption'}
         style={[styles.toolLabel, { color: primary || active ? color : colors.textMuted }]}
-        numberOfLines={1}
+        numberOfLines={2}
+        align="center"
       >
         {label}
       </AppText>
@@ -109,12 +110,22 @@ function Tool({ icon, label, value, musical, active, primary, compact, onPress }
 /** Bottom control bar: one row of tools, one expandable panel above it. */
 export function ViewerToolbar(props: ViewerToolbarProps) {
   const { colors } = useTheme();
-  const { height } = useWindowDimensions();
+  const { height, width, fontScale } = useWindowDimensions();
+  const narrow = width / fontScale < 450;
   const { panel, onPanelChange, compact } = props;
   const togglePanel = (next: Exclude<ToolbarPanel, null>) => onPanelChange(panel === next ? null : next);
 
   const renderPanel = () => {
     switch (panel) {
+      case 'more':
+        return (
+          <View style={styles.options}>
+            <Button label={`Capo · ${props.capo}`} variant="secondary" onPress={() => togglePanel('capo')} />
+            <Button label="Ritmo" variant="secondary" onPress={() => togglePanel('rhythm')} />
+            <Button label="Exibir" variant="secondary" onPress={() => togglePanel('view')} />
+            <Button label="Palco" variant="secondary" onPress={props.onStage} />
+          </View>
+        );
       case 'key':
         return (
           <View style={styles.keyPanel}>
@@ -162,7 +173,7 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
         return (
           <View style={styles.panelRow}>
             <Stepper
-              label="Velocidade da rolagem"
+              label="Velocidade nesta cifra"
               value={`${props.scrollSpeed}`}
               onDecrement={() => props.onScrollSpeedChange(props.scrollSpeed - 1)}
               onIncrement={() => props.onScrollSpeedChange(props.scrollSpeed + 1)}
@@ -282,29 +293,41 @@ export function ViewerToolbar(props: ViewerToolbarProps) {
           active={panel === 'key'}
           onPress={() => togglePanel('key')}
         />
-        <Tool
-          compact={compact}
-          icon="git-commit-outline"
-          label="Capo"
-          value={props.capo === 0 ? 'Sem' : `${props.capo}`}
-          active={panel === 'capo'}
-          onPress={() => togglePanel('capo')}
-        />
-        <Tool
-          compact={compact}
-          icon={props.hasRhythm ? 'pulse' : 'pulse-outline'}
-          label="Ritmo"
-          active={panel === 'rhythm'}
-          onPress={() => togglePanel('rhythm')}
-        />
-        <Tool
-          compact={compact}
-          icon={props.view.showChords ? 'options-outline' : 'eye-off-outline'}
-          label={props.view.showChords ? 'Exibir' : 'Só letra'}
-          active={panel === 'view' || !props.view.showChords}
-          onPress={() => togglePanel('view')}
-        />
-        <Tool compact={compact} icon="school-outline" label="Aprender" onPress={props.onLearn} />
+        {narrow ? (
+          <Tool
+            compact={false}
+            icon="options-outline"
+            label="Mais"
+            active={!!panel && panel !== 'key'}
+            onPress={() => togglePanel('more')}
+          />
+        ) : (
+          <>
+            <Tool
+              compact={compact}
+              icon="git-commit-outline"
+              label="Capo"
+              value={props.capo === 0 ? 'Sem' : `${props.capo}`}
+              active={panel === 'capo'}
+              onPress={() => togglePanel('capo')}
+            />
+            <Tool
+              compact={compact}
+              icon={props.hasRhythm ? 'pulse' : 'pulse-outline'}
+              label="Ritmo"
+              active={panel === 'rhythm'}
+              onPress={() => togglePanel('rhythm')}
+            />
+            <Tool
+              compact={compact}
+              icon={props.view.showChords ? 'options-outline' : 'eye-off-outline'}
+              label={props.view.showChords ? 'Exibir' : 'Só letra'}
+              active={panel === 'view' || !props.view.showChords}
+              onPress={() => togglePanel('view')}
+            />
+          </>
+        )}
+        <Tool compact={compact && !narrow} icon="school-outline" label="Aprender" onPress={props.onLearn} />
         <Tool
           compact={compact}
           primary

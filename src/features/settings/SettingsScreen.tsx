@@ -1,7 +1,16 @@
+import { useState } from 'react';
 import Constants from 'expo-constants';
 import { Alert, Linking, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, MAX_CONTENT_WIDTH, SegmentedControl, Stepper, SwitchRow } from '../../components';
+import {
+  AppText,
+  Disclosure,
+  Button,
+  MAX_CONTENT_WIDTH,
+  SegmentedControl,
+  Stepper,
+  SwitchRow,
+} from '../../components';
 import { logError } from '../../services/errors';
 import { fonts, spacing, useTheme } from '../../theme';
 import { BackupSection } from '../backup/components/BackupSection';
@@ -136,20 +145,18 @@ export function SettingsScreen() {
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(title === 'Tema');
   return (
-    <View style={styles.section}>
-      <AppText variant="heading" accessibilityRole="header">
-        {title}
-      </AppText>
-      {children}
-    </View>
+    <Disclosure title={title} open={open} onToggle={() => setOpen(!open)}>
+      <View style={styles.section}>{children}</View>
+    </Disclosure>
   );
 }
 
 const styles = StyleSheet.create({
   content: {
     padding: spacing.lg,
-    gap: spacing.xxl,
+    gap: spacing.sm,
     width: '100%',
     maxWidth: MAX_CONTENT_WIDTH,
     alignSelf: 'center',

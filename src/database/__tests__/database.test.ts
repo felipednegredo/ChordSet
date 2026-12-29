@@ -301,7 +301,7 @@ describe('backup', () => {
     }
     expect(() => parseBackup(text.replace('"capo":3', '"capo":99'))).toThrow('danificado');
     expect(() => parseBackup(text.replace('"entries":4', '"entries":5'))).toThrow('danificado');
-    expect(() => parseBackup(text.replace('"version":2', '"version":3'))).toThrow('versão mais nova');
+    expect(() => parseBackup(text.replace('"version":3', '"version":4'))).toThrow('versão mais nova');
     expect(() => parseBackup('letra')).toThrow('não é uma cópia');
     expect(() => parseBackup('null')).toThrow('não é uma cópia');
   });

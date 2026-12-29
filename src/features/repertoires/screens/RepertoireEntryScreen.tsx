@@ -8,6 +8,7 @@ import {
   Chip,
   EmptyState,
   KeyPicker,
+  ErrorState,
   LoadingView,
   MAX_CONTENT_WIDTH,
   Stepper,
@@ -29,10 +30,14 @@ import { MAX_NOTE_LENGTH } from '../repertoireRepository';
 export function RepertoireEntryScreen() {
   const { entryId } = useLocalSearchParams<{ entryId: string }>();
   const { repertoires } = useRepositories();
-  const { data: entry, loading } = useAsyncResource(
-    useCallback(() => repertoires.getEntry(entryId), [repertoires, entryId]),
-  );
+  const {
+    data: entry,
+    loading,
+    error,
+    reload,
+  } = useAsyncResource(useCallback(() => repertoires.getEntry(entryId), [repertoires, entryId]));
 
+  if (error) return <ErrorState message={toUserMessage(error)} onRetry={reload} />;
   if (loading && entry === undefined) return <LoadingView />;
   if (!entry) return <EmptyState icon="musical-note-outline" title="Música não encontrada no repertório" />;
   return <EntryEditor key={entry.id} entry={entry} />;
@@ -100,7 +105,7 @@ function EntryEditor({ entry }: { entry: RepertoireEntry }) {
       <View style={styles.group}>
         <AppText variant="label">Tom neste repertório</AppText>
         <View style={styles.row}>
-          <Chip label="Mesmo da biblioteca" selected={key === null} onPress={() => setKey(null)} />
+          <Chip label="Biblioteca" selected={key === null} onPress={() => setKey(null)} />
           <Chip
             label="Tom específico"
             selected={key !== null}
@@ -113,7 +118,7 @@ function EntryEditor({ entry }: { entry: RepertoireEntry }) {
       <View style={styles.group}>
         <AppText variant="label">Capo neste repertório</AppText>
         <View style={styles.row}>
-          <Chip label="Mesmo da biblioteca" selected={capo === null} onPress={() => setCapo(null)} />
+          <Chip label="Biblioteca" selected={capo === null} onPress={() => setCapo(null)} />
           <Chip label="Capo específico" selected={capo !== null} onPress={() => setCapo(effectiveCapo)} />
         </View>
         {capo !== null ? (
@@ -141,11 +146,12 @@ function EntryEditor({ entry }: { entry: RepertoireEntry }) {
       />
 
       <AppText variant="caption" color="textMuted">
-        Esses ajustes valem só para este repertório. A cifra na biblioteca não muda.
+        Neste repertório · {key ?? entry.song.currentKey} ·{' '}
+        {effectiveCapo ? 'Capo ' + effectiveCapo : 'Sem capo'}. A biblioteca não muda.
       </AppText>
 
       <Button label="Salvar" icon="checkmark" onPress={save} loading={saving} />
-      <Button label="Remover do repertório" icon="trash-outline" variant="danger" onPress={remove} />
+      <Button label="Remover do repertório" icon="trash-outline" variant="ghost" onPress={remove} />
     </ScrollView>
   );
 }

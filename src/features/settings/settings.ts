@@ -6,6 +6,8 @@ export type ThemeMode = 'system' | 'light' | 'dark';
 
 export interface AppSettings {
   themeMode: ThemeMode;
+  dailyGoal: number;
+  songSpeeds: Record<string, number>;
   /** Lyrics font size in the chord viewer. */
   sheetFontSize: number;
   /** Auto-scroll speed level (1 = slowest). */
@@ -34,6 +36,8 @@ export const SCROLL_SPEED_RANGE = { min: 1, max: 10 } as const;
 
 export const DEFAULT_SETTINGS: AppSettings = {
   themeMode: 'system',
+  dailyGoal: 1,
+  songSpeeds: {},
   sheetFontSize: 20,
   autoScrollSpeed: 3,
   a4Reference: DEFAULT_A4,
@@ -64,6 +68,10 @@ export function sanitizeSettings(raw: unknown): AppSettings {
       : DEFAULT_SETTINGS.themeMode;
   return {
     themeMode,
+    dailyGoal: Math.round(clamp(value.dailyGoal, 1, 10, 1)),
+    songSpeeds: Object.fromEntries(
+      Object.entries(value.songSpeeds ?? {}).filter(([, v]) => Number.isInteger(v) && v >= 1 && v <= 10),
+    ),
     sheetFontSize: clamp(
       value.sheetFontSize,
       FONT_SIZE_RANGE.min,

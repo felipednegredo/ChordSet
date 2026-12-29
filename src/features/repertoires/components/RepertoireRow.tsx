@@ -2,7 +2,7 @@ import { memo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { AppText, Icon } from '../../../components';
-import { formatIsoDate, formatShortDate } from '../../../services/dates';
+import { toIsoDate, formatIsoDate, formatShortDate } from '../../../services/dates';
 import { radius, spacing, useTheme } from '../../../theme';
 import type { RepertoireSummary } from '../../../types';
 
@@ -45,7 +45,11 @@ export const RepertoireRow = memo(function RepertoireRow({ repertoire, onPress }
           {name}
         </AppText>
         <AppText variant="caption" color="textMuted">
-          {date ? `${formatShortDate(date).split(',')[0]} · ${year} · ` : ''}
+          {date === toIsoDate(new Date())
+            ? 'Hoje · '
+            : date
+              ? `${formatShortDate(date).split(',')[0]} · ${year} · `
+              : ''}
           {songs}
         </AppText>
       </View>

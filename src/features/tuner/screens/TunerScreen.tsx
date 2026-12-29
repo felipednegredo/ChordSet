@@ -3,7 +3,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { type PropsWithChildren, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { AppText, Button, Chip, Screen, ScreenHeader } from '../../../components';
+import { AppText, Disclosure, Button, Chip, Screen, ScreenHeader } from '../../../components';
 import { fonts, spacing, useTheme } from '../../../theme';
 import type { AppSettings } from '../../settings/settings';
 import { useSettings } from '../../settings/SettingsProvider';
@@ -34,6 +34,7 @@ export function TunerScreen() {
   const short = useWindowDimensions().height < SHORT_SCREEN;
   const { settings, updateSettings } = useSettings();
   const a4 = settings.a4Reference;
+  const [options, setOptions] = useState(false);
   const [mode, setMode] = useState<TunerMode>('instrument');
   const [stringMode, setStringMode] = useState<StringMode>('auto');
   const instrument = getInstrument(settings.tunerInstrument);
@@ -125,41 +126,48 @@ export function TunerScreen() {
           }
         />
 
-        <View style={styles.pickers}>
-          <ChipRow>
-            {INSTRUMENTS.map((item) => (
-              <Chip
-                key={item.id}
-                label={item.name}
-                selected={mode === 'instrument' && item.id === instrument.id}
-                onPress={() => {
-                  setMode('instrument');
-                  if (item.id !== instrument.id)
-                    changeTuning({ tunerInstrument: item.id, tunerTuning: DEFAULT_TUNING });
-                }}
-              />
-            ))}
-            <Chip
-              label="Cromático"
-              selected={mode === 'chromatic'}
-              onPress={() => setMode('chromatic')}
-              accessibilityLabel="Cromático, qualquer nota"
-            />
-          </ChipRow>
-          {mode === 'instrument' && instrument.tunings.length > 1 ? (
+        <Disclosure
+          title={mode === 'chromatic' ? 'Cromático' : instrument.name}
+          summary={mode === 'chromatic' ? 'Qualquer nota' : tuning.name}
+          open={options}
+          onToggle={() => setOptions(!options)}
+        >
+          <View style={styles.pickers}>
             <ChipRow>
-              {instrument.tunings.map((item) => (
+              {INSTRUMENTS.map((item) => (
                 <Chip
                   key={item.id}
                   label={item.name}
-                  selected={item.id === tuning.id}
-                  onPress={() => changeTuning({ tunerTuning: item.id })}
-                  accessibilityLabel={`Afinação ${item.name}`}
+                  selected={mode === 'instrument' && item.id === instrument.id}
+                  onPress={() => {
+                    setMode('instrument');
+                    if (item.id !== instrument.id)
+                      changeTuning({ tunerInstrument: item.id, tunerTuning: DEFAULT_TUNING });
+                  }}
                 />
               ))}
+              <Chip
+                label="Cromático"
+                selected={mode === 'chromatic'}
+                onPress={() => setMode('chromatic')}
+                accessibilityLabel="Cromático, qualquer nota"
+              />
             </ChipRow>
-          ) : null}
-        </View>
+            {mode === 'instrument' && instrument.tunings.length > 1 ? (
+              <ChipRow>
+                {instrument.tunings.map((item) => (
+                  <Chip
+                    key={item.id}
+                    label={item.name}
+                    selected={item.id === tuning.id}
+                    onPress={() => changeTuning({ tunerTuning: item.id })}
+                    accessibilityLabel={`Afinação ${item.name}`}
+                  />
+                ))}
+              </ChipRow>
+            ) : null}
+          </View>
+        </Disclosure>
 
         <View style={styles.display}>
           <View style={styles.noteRow}>

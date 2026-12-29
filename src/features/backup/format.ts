@@ -1,3 +1,4 @@
+import { formatIsoDate, parseBrazilianDate } from '../../services/dates';
 import type { RepertoireRow, SongRow } from '../../database/rows';
 import { AppError } from '../../services/errors';
 import { isValidKey, MAX_CAPO } from '../chords';
@@ -8,8 +9,8 @@ import { isValidKey, MAX_CAPO } from '../chords';
  */
 
 const FORMAT = 'chordset-backup';
-/** 1: songs, repertoires and settings. 2: notes in repertoires. */
-export const BACKUP_VERSION = 2;
+/** 1: songs, repertoires and settings. 2: notes in repertoires. 3: practice sessions. */
+export const BACKUP_VERSION = 3;
 
 export type BackupSong = SongRow & { deleted_at: string | null };
 export type BackupRepertoire = RepertoireRow & { deleted_at: string | null };
@@ -23,7 +24,21 @@ export interface BackupEntry {
   note: string;
 }
 
+export interface BackupPractice {
+  id: string;
+  song_id: string | null;
+  day: string;
+  exercise: string;
+  bpm: number | null;
+  score: number | null;
+  hits: number;
+  evaluated: number;
+  total: number;
+  completed: number;
+  detail: string;
+}
 export interface BackupData {
+  practice?: BackupPractice[];
   songs: BackupSong[];
   repertoires: BackupRepertoire[];
   entries: BackupEntry[];
@@ -40,7 +55,13 @@ export function serializeBackup(backup: Backup): string {
     format: FORMAT,
     version: BACKUP_VERSION,
     // Checked when reading, so a damaged file is never half restored.
-    counts: { songs: songs.length, repertoires: repertoires.length, entries: entries.length },
+    counts: {
+      songs: songs.length,
+      repertoires: repertoires.length,
+      entries: entries.length,
+      practice: backup.practice?.length ?? 0,
+    },
+    practice: [],
     ...backup,
   });
 }
@@ -89,6 +110,35 @@ const isEntry = (row: Row) =>
   (row.key === null || isKey(row.key)) &&
   (row.capo === null || isInteger(row.capo, 0, MAX_CAPO));
 
+export function validDetail(text: string) {
+  try {
+    const items: unknown = JSON.parse(text);
+    return (
+      Array.isArray(items) &&
+      items.every(
+        (i) =>
+          i && typeof i.chord === 'string' && typeof i.hit === 'boolean' && typeof i.instrument === 'string',
+      )
+    );
+  } catch {
+    return false;
+  }
+}
+const isPractice = (r: Row) =>
+  isText(r.id) &&
+  !!r.id &&
+  isTextOrNull(r.song_id) &&
+  isText(r.day) &&
+  parseBrazilianDate(formatIsoDate(r.day)) === r.day &&
+  isText(r.exercise) &&
+  (r.bpm === null || isInteger(r.bpm, 30, 240)) &&
+  (r.score === null || isInteger(r.score, 0, 100)) &&
+  isInteger(r.total, 1, Number.MAX_SAFE_INTEGER) &&
+  isInteger(r.evaluated, 0, Number(r.total)) &&
+  isInteger(r.hits, 0, Number(r.evaluated)) &&
+  isInteger(r.completed, 0, 1) &&
+  isText(r.detail) &&
+  validDetail(r.detail);
 function readRows<T>(value: unknown, expected: unknown, isValid: (row: Row) => boolean): T[] {
   if (!Array.isArray(value) || value.length !== expected) throw damaged();
   if (!value.every((row) => row !== null && typeof row === 'object' && isValid(row as Row))) throw damaged();
@@ -129,8 +179,11 @@ export function parseBackup(text: string): Backup {
   if (!entries.every((entry) => songIds.has(entry.song_id) && repertoireIds.has(entry.repertoire_id))) {
     throw damaged();
   }
+  const practice =
+    raw.version === 3 ? readRows<BackupPractice>(raw.practice, counts.practice, isPractice) : [];
+  if (!practice.every((s) => s.song_id === null || songIds.has(s.song_id))) throw damaged();
   if (!isText(raw.createdAt)) throw damaged();
-  return { createdAt: raw.createdAt, settings: raw.settings, songs, repertoires, entries };
+  return { createdAt: raw.createdAt, settings: raw.settings, practice, songs, repertoires, entries };
 }
 
 export function backupFileName(date: Date): string {

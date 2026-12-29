@@ -1,3 +1,4 @@
+import { PracticeCue } from './PracticeCue';
 import {
   requestRecordingPermissionsAsync,
   setAudioModeAsync,
@@ -45,6 +46,9 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
   const [message, setMessage] = useState('Preparando o microfone…');
   const [error, setError] = useState(false);
   const [ready, setReady] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const pausedAt = useRef<number | null>(null);
+  const togglePause = useRef(() => {});
   const clock = useRef(new StreamClock());
   const listener = useRef<AttackListener | null>(null);
   const results = useRef<(Take | undefined)[]>([]);
@@ -53,7 +57,8 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
     if (!listener.current) return;
     const samples = decodePcm(b.data, 'float32', b.channels);
     clock.current.addBuffer(samples.length, b.sampleRate, b.timestamp * 1000, performance.now());
-    listener.current.push(samples, b.sampleRate);
+    // Keep the stream clock continuous, but ignore notes while the exercise is paused.
+    listener.current.push(pausedAt.current === null ? samples : samples.fill(0), b.sampleRate);
   }, []);
   const { stream } = useAudioStream({ sampleRate: 48000, channels: 1, encoding: 'float32', onBuffer });
   useEffect(() => {
@@ -70,6 +75,18 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
       ending.finish();
       clearInterval(timer);
       onFinish([...results.current], completed);
+    };
+    togglePause.current = () => {
+      const now = performance.now();
+      if (pausedAt.current !== null) {
+        origin += now - pausedAt.current;
+        pausedAt.current = null;
+        setPaused(false);
+      } else {
+        pausedAt.current = now;
+        listener.current?.finish();
+        setPaused(true);
+      }
     };
     finishEarly.current = () => finish(false);
     const start = async () => {
@@ -139,6 +156,7 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
         setMessage(timing ? 'Acompanhe o pulso visual.' : 'Toque uma vez e deixe soar.');
         if (timing)
           timer = setInterval(() => {
+            if (pausedAt.current !== null) return;
             const at = performance.now() - origin;
             setElapsed(at);
             setPulse(Math.floor(at / beat));
@@ -188,30 +206,11 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
         <View style={{ height: 8, width: `${progress * 100}%`, backgroundColor: colors.tape }} />
       </View>
       <AppText variant="label">
-        Passo {current + 1} de {targets.length}
+        {paused ? 'Pausado · microfone ativo, sem avaliar' : `Passo ${current + 1} de ${targets.length}`}
       </AppText>
-      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
-        {targets.slice(Math.max(0, current - 2), current + 4).map((item, index) => {
-          const active = Math.max(0, current - 2) + index === current;
-          return (
-            <View
-              key={index}
-              style={{
-                padding: 10,
-                borderRadius: radius.control,
-                backgroundColor: active ? colors.tape : colors.raised,
-              }}
-            >
-              <AppText variant="bodyStrong" style={{ color: active ? colors.onTape : colors.text }}>
-                {item.label}
-              </AppText>
-            </View>
-          );
-        })}
-      </View>
       <View style={{ padding: 16, gap: 12, backgroundColor: colors.surface, borderRadius: radius.control }}>
         <AppText variant="label" color="textMuted">
-          Toque agora
+          {pulse !== null && pulse < 0 ? 'Prepare a posição' : 'Toque agora'}
         </AppText>
         <AppText variant="display" color="chord">
           {target.label}
@@ -219,7 +218,9 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
         {target.lyric ? <AppText variant="heading">{target.lyric}</AppText> : null}
         {fingering && (
           <View style={{ alignItems: 'center' }}>
-            <ChordDiagram fingering={fingering} leftHanded={left} />
+            <PracticeCue signal={current}>
+              <ChordDiagram fingering={fingering} leftHanded={left} />
+            </PracticeCue>
           </View>
         )}
         {targets[current + 1] && (
@@ -259,7 +260,9 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
           )}
         </View>
       )}
-      <AppText color="textMuted">{message}</AppText>
+      <AppText accessibilityLiveRegion="polite" color="textMuted">
+        {message}
+      </AppText>
       {feedback && (
         <View style={{ gap: 4, padding: 12, borderRadius: radius.control, backgroundColor: colors.surface }}>
           <AppText variant="bodyStrong" color={feedback.correct ? 'success' : 'danger'}>
@@ -271,6 +274,13 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
             </AppText>
           )}
         </View>
+      )}
+      {ready && !error && (
+        <Button
+          label={paused ? 'Continuar' : 'Pausar treino'}
+          icon={paused ? 'play' : 'pause'}
+          onPress={() => togglePause.current()}
+        />
       )}
       {ready && !error && (
         <Button label="Encerrar e ver parcial" variant="secondary" onPress={() => finishEarly.current()} />

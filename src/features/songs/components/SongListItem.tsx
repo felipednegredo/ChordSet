@@ -1,6 +1,7 @@
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { difficulty } from '../../learn/stats';
 import { displayKey } from '../../chords';
 import { KeyBadge } from './KeyBadge';
 import { MatchLine } from './MatchLine';
@@ -22,13 +23,14 @@ export const SongListItem = memo(function SongListItem({
   onToggleFavorite,
 }: SongListItemProps) {
   const { colors } = useTheme();
+  const level = useMemo(() => difficulty(song.content), [song.content]);
   const key = displayKey(song.currentKey, song.originalKey);
   return (
     <View style={[styles.row, { borderColor: colors.line }]}>
       <Pressable
         onPress={() => onPress(song)}
         accessibilityRole="button"
-        accessibilityLabel={`${song.title}${song.artist ? `, ${song.artist}` : ''}, tom ${key}${song.capo ? `, capo ${song.capo}` : ''}${song.match ? `. Na letra: ${song.match.line}` : ''}`}
+        accessibilityLabel={`${song.title}${song.artist ? `, ${song.artist}` : ''}, tom ${key}, ${level}${song.capo ? `, capo ${song.capo}` : ''}${song.match ? `. Na letra: ${song.match.line}` : ''}`}
         style={({ pressed }) => [styles.main, pressed && { backgroundColor: colors.raised }]}
       >
         <KeyBadge musicalKey={key} capo={song.capo} />
@@ -43,6 +45,9 @@ export const SongListItem = memo(function SongListItem({
               {song.artist}
             </AppText>
           ) : null}
+          <AppText variant="caption" color="textMuted">
+            {level}
+          </AppText>
           <SongTape content={song.content} />
         </View>
       </Pressable>

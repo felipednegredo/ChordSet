@@ -1,7 +1,7 @@
-import { memo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { memo, useState } from 'react';
+import { Pressable, PanResponder, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, IconButton, KeyPicker } from '../../../components';
+import { AppText, Icon, Button, IconButton, KeyPicker } from '../../../components';
 import { radius, spacing, useTheme } from '../../../theme';
 import type { RepertoireEntry } from '../../../types';
 import { displayKey } from '../../chords';
@@ -20,7 +20,7 @@ export interface EntryRowProps {
   onKeyChange: (entry: RepertoireEntry, key: string | null) => void;
   onOpen: (entry: RepertoireEntry) => void;
   onOptions: (entry: RepertoireEntry) => void;
-  onMove: (index: number, direction: -1 | 1) => void;
+  onMove: (index: number, direction: number) => void;
   onRemove: (entry: RepertoireEntry) => void;
 }
 
@@ -38,6 +38,21 @@ export const EntryRow = memo(function EntryRow({
   onRemove,
 }: EntryRowProps) {
   const { colors } = useTheme();
+  const [destination, setDestination] = useState<number | null>(null);
+  const target = (dy: number) => Math.min(total - 1, Math.max(0, index + Math.round(dy / 78)));
+  const drag = PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onPanResponderGrant: () => setDestination(index),
+    onPanResponderMove: (_, g) => setDestination(target(g.dy)),
+    onPanResponderTerminationRequest: () => false,
+    onPanResponderTerminate: () => setDestination(null),
+    onPanResponderRelease: (_, g) => {
+      setDestination(null);
+      const to = target(g.dy);
+      if (to !== index) onMove(index, to - index);
+    },
+  });
+
   const key = displayKey(entry.key ?? entry.song.currentKey, entry.song.originalKey);
   const capo = entry.capo ?? entry.song.capo;
   const overridden = entry.key !== null || entry.capo !== null;
@@ -46,30 +61,44 @@ export const EntryRow = memo(function EntryRow({
   return (
     <View style={{ borderBottomColor: colors.line, borderBottomWidth: 1 }}>
       <View style={styles.row}>
-        <AppText color="textMuted" style={styles.number} importantForAccessibility="no" aria-hidden>
-          {index + 1}
-        </AppText>
-        <Pressable
-          onPress={() => onToggleKeys(entry)}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: choosingKey }}
-          accessibilityLabel={`Tom ${key}${capo ? `, capo ${capo}` : ''}`}
-          accessibilityHint="Mudar o tom só neste repertório"
-          style={({ pressed }) => [
-            styles.key,
-            { borderColor: choosingKey ? colors.text : colors.control },
-            pressed && { backgroundColor: colors.raised },
-          ]}
-        >
-          <AppText variant="chord" color="chord" numberOfLines={1}>
-            {key}
-          </AppText>
-          {capo ? (
-            <AppText variant="caption" color="textMuted" numberOfLines={1}>
-              capo {capo}
+        {editing ? (
+          <View
+            {...drag.panHandlers}
+            style={{ minWidth: 48, minHeight: 64, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Icon name="reorder-three" color={colors.textMuted} size={24} />
+            <AppText color={destination === null ? 'textMuted' : 'success'}>
+              {(destination ?? index) + 1}
             </AppText>
-          ) : null}
-        </Pressable>
+          </View>
+        ) : (
+          <AppText color="textMuted" style={styles.number} importantForAccessibility="no" aria-hidden>
+            {index + 1}
+          </AppText>
+        )}
+        {!editing && (
+          <Pressable
+            onPress={() => onToggleKeys(entry)}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: choosingKey }}
+            accessibilityLabel={`Tom ${key}${capo ? `, capo ${capo}` : ''}`}
+            accessibilityHint="Mudar o tom só neste repertório"
+            style={({ pressed }) => [
+              styles.key,
+              { borderColor: choosingKey ? colors.text : colors.control },
+              pressed && { backgroundColor: colors.raised },
+            ]}
+          >
+            <AppText variant="chord" color="chord" numberOfLines={1}>
+              {key}
+            </AppText>
+            {capo ? (
+              <AppText variant="caption" color="textMuted" numberOfLines={1}>
+                capo {capo}
+              </AppText>
+            ) : null}
+          </Pressable>
+        )}{' '}
         <Pressable
           onPress={() => (editing ? onOptions(entry) : onOpen(entry))}
           accessibilityRole="button"

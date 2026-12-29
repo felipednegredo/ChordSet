@@ -84,10 +84,13 @@ Para testar rapidamente no **Expo Go** (SDK 57): `npm run start:go` e escaneie o
 ```
 app/                          # Rotas (Expo Router) — só reexportam telas de src/features
   _layout.tsx                 # Providers: settings, tema, SQLite (migrations), Stack
-  (tabs)/_layout.tsx          # Abas: Cifras | Repertórios | Afinador
-  (tabs)/index.tsx            # Biblioteca de cifras
+  (tabs)/_layout.tsx          # Abas: Início | Cifras | Aprender | Listas | Kit
+  (tabs)/index.tsx            # Início e treino recente
+  (tabs)/library.tsx          # Biblioteca de cifras
+  (tabs)/study.tsx            # Metas, domínio e calendário
   (tabs)/repertoires.tsx
-  (tabs)/tuner.tsx
+  (tabs)/tools.tsx            # Ferramentas musicais
+  tuner.tsx
   song/[id].tsx               # Visualização (param opcional entryId = modo repertório)
   song/new.tsx, song/edit.tsx, song/add-to-repertoire.tsx
   repertoire/[id].tsx         # Repertório
@@ -261,9 +264,17 @@ A nota final é a média das dimensões avaliadas: acerto, entrada no pulso, sus
 
 #### Histórico e ofensiva
 
-Em **Aprender**, toque na chama para conferir a semana, o recorde e até 20 resultados recentes da cifra. Os dados ficam no SQLite deste aparelho e não entram na exportação de cifras. Nenhum áudio é salvo.
+Em **Aprender**, toque na chama para conferir a semana, o recorde e até 20 resultados recentes da cifra. Os dados ficam no SQLite deste aparelho e entram nas cópias de segurança a partir da versão 3 do formato. Nenhum áudio é salvo.
 
 - Concluir uma rodada com pelo menos uma entrada avaliada conta um dia de prática, independentemente da nota. Encerrar antes do fim ou obter apenas leituras inconclusivas não conta.
 - A ofensiva é comum a todas as músicas e usa a data local ao terminar. A cada sete dias praticados, o app repõe uma proteção (máximo de uma). Ela cobre uma falta sem aumentar a sequência.
 - A série opcional tem três rodadas com seis segundos de intervalo. Pause a contagem para retomar manualmente. Abaixo de 80% de entradas avaliadas, a série para para você conferir o som.
 - Com metrônomo, a próxima rodada sobe 5 BPM (até 240) se todas as entradas forem avaliadas e cada indicador atingir 85%. No modo livre o exercício continua sem metrônomo. A série não altera o andamento salvo na cifra.
+
+### Estudo e ferramentas
+
+- Em **Início**, abra a última música estudada ou o próximo compromisso. Em **Aprender**, configure uma meta de 1 a 10 rodadas. A meta é independente da ofensiva. Cada rodada concluída com leitura vale 5 XP mais até 10 pelos acertos sobre o total de passos. São 100 XP por nível.
+- O domínio é por forma e instrumento. Conta dias distintos, precisão e maior BPM com acerto. Os limites para Consistente, Dominado e Fluente são 3 dias e 80%, 5 dias e 90%, 7 dias e 95% com pelo menos um acerto a 100 BPM. Só treinos novos no modo Acordes têm o detalhe de cada posição. A dificuldade da cifra é uma estimativa pelo vocabulário de acordes.
+- Em **Kit**, abra o afinador, dicionário, metrônomo visual, braço interativo ou treino auditivo. Os três sons locais são tons puros isolados com referência A4 de 440 Hz.
+- Durante uma pausa no treino, o microfone fica ativo e as amostras não são avaliadas. Encerre para liberar o microfone. Cada cifra guarda sua velocidade de rolagem nos ajustes.
+- O formato 3 preserva treinos por identificador único. Importações das versões 1 e 2 não alteram o histórico existente. Instalações anteriores não abrem o formato 3.

@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText, Chip, MAX_CONTENT_WIDTH, SegmentedControl } from '../../../components';
+import { AppText, ErrorState, Chip, MAX_CONTENT_WIDTH, SegmentedControl } from '../../../components';
 import { useRepositories } from '../../../database/useRepositories';
 import { useAsyncResource } from '../../../hooks/useAsyncResource';
 import { radius, spacing, useTheme } from '../../../theme';
@@ -33,7 +33,7 @@ export function ChordDictionaryScreen() {
 
   const symbol = formatChord(chord);
   const semitone = noteToSemitone(chord.root);
-  const { data } = useAsyncResource(
+  const { data, error, reload } = useAsyncResource(
     useCallback(
       async () => ({ symbol, found: await songs.list({ text: symbol, field: 'chords' }) }),
       [songs, symbol],
@@ -73,13 +73,7 @@ export function ChordDictionaryScreen() {
         ))}
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.bleed}
-        contentContainerStyle={styles.qualities}
-        accessibilityLabel="Tipo do acorde"
-      >
+      <View accessibilityLabel="Tipo do acorde" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
         {qualities.map((quality) => (
           <Chip
             key={quality}
@@ -88,7 +82,7 @@ export function ChordDictionaryScreen() {
             onPress={() => chooseQuality(quality)}
           />
         ))}
-      </ScrollView>
+      </View>
 
       <SegmentedControl
         options={CHORD_INSTRUMENTS.map(({ id, name }) => ({ value: id, label: name }))}
@@ -115,6 +109,9 @@ export function ChordDictionaryScreen() {
                   .join(', ')}`}
                 style={[styles.shape, { backgroundColor: colors.surface, borderColor: colors.line }]}
               >
+                <AppText variant="caption" color={index === 0 ? 'success' : 'textMuted'}>
+                  {index === 0 ? 'Sugestão' : fingering.barre ? 'Pestana' : 'Sem pestana'}
+                </AppText>
                 <ChordDiagram fingering={fingering} leftHanded={settings.leftHanded} stringGap={14} />
               </View>
             ))}
@@ -124,7 +121,9 @@ export function ChordDictionaryScreen() {
         )}
       </View>
 
-      {found ? (
+      {error ? (
+        <ErrorState message="Não foi possível buscar suas cifras." onRetry={reload} />
+      ) : found ? (
         <View style={styles.group}>
           <AppText variant="heading" accessibilityRole="header">
             Nas suas cifras

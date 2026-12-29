@@ -14,6 +14,7 @@ import {
   ScreenHeader,
   SearchField,
 } from '../../../components';
+import { toIsoDate, formatShortDate } from '../../../services/dates';
 import { useRepositories } from '../../../database/useRepositories';
 import { useAsyncResource } from '../../../hooks/useAsyncResource';
 import { toUserMessage } from '../../../services/errors';
@@ -49,6 +50,10 @@ export function RepertoireListScreen() {
   const query = normalizeForSearch(search);
   const results = query ? data?.filter((item) => normalizeForSearch(item.name).includes(query)) : data;
 
+  const today = toIsoDate(new Date());
+  const next = results
+    ?.filter((r) => r.date && r.date >= today)
+    .sort((a, b) => a.date!.localeCompare(b.date!))[0];
   const open = useCallback(
     (repertoire: RepertoireSummary) =>
       router.push({ pathname: '/repertoire/[id]', params: { id: repertoire.id } }),
@@ -138,6 +143,13 @@ export function RepertoireListScreen() {
         {data?.length || search ? (
           <SearchField value={search} onChangeText={setSearch} placeholder="Buscar repertório por nome" />
         ) : null}
+        {!search && next && (
+          <Button
+            label={`Próximo · ${formatShortDate(next.date)} · ${next.name}`}
+            variant="ghost"
+            onPress={() => open(next)}
+          />
+        )}
       </View>
       <UndoDeleteBar actions={repertoires} onRestored={reload} />
       {loading && !data ? (

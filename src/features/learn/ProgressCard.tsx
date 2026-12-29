@@ -15,6 +15,7 @@ export function ProgressCard({
   onToggle: (open: boolean) => void;
 }) {
   const { colors } = useTheme();
+  const [more, setMore] = useState(false);
   const [open, setOpen] = useState(false);
   const { current, best, week, done, reserve } = progress.streak;
   return (
@@ -42,7 +43,7 @@ export function ProgressCard({
           </AppText>
           <AppText variant="caption" color="textMuted">
             {done
-              ? 'Meta de hoje cumprida'
+              ? 'Ofensiva de hoje garantida'
               : current
                 ? 'Treine hoje para continuar'
                 : 'Conclua um treino hoje'}{' '}
@@ -87,7 +88,7 @@ export function ProgressCard({
           {!progress.recent.length && (
             <AppText color="textMuted">Seu primeiro resultado aparecerá aqui.</AppText>
           )}
-          {progress.recent.map((r) => (
+          {progress.recent.slice(0, more ? 20 : 5).map((r) => (
             <View key={r.id} style={{ borderTopWidth: 1, borderColor: colors.line, paddingTop: 8 }}>
               <AppText variant="label">
                 {formatShortDate(r.day)} · {r.exercise}
@@ -100,8 +101,17 @@ export function ProgressCard({
               </AppText>
             </View>
           ))}
+          {progress.recent.length > 5 && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => setMore(!more)}
+              style={{ minHeight: 48, justifyContent: 'center' }}
+            >
+              <AppText variant="label">{more ? 'Mostrar menos' : 'Ver até 20 treinos'}</AppText>
+            </Pressable>
+          )}
           <AppText variant="caption" color="textMuted">
-            Até 20 treinos recentes. Histórico local, fora da cópia de cifras.
+            Histórico incluído nas novas cópias de segurança.
           </AppText>
         </>
       )}

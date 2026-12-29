@@ -3,7 +3,15 @@ import { useCallback, useState } from 'react';
 import { Alert, FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { AppText, Button, Icon, LoadingView, MAX_CONTENT_WIDTH, TextField } from '../../../components';
+import {
+  AppText,
+  Button,
+  Icon,
+  ErrorState,
+  LoadingView,
+  MAX_CONTENT_WIDTH,
+  TextField,
+} from '../../../components';
 import { useRepositories } from '../../../database/useRepositories';
 import { useAsyncResource } from '../../../hooks/useAsyncResource';
 import { formatShortDate } from '../../../services/dates';
@@ -20,7 +28,7 @@ export function AddToRepertoireScreen() {
   const [newName, setNewName] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const { data, loading, reload } = useAsyncResource(
+  const { data, loading, error, reload } = useAsyncResource(
     useCallback(async () => {
       const [list, containing] = await Promise.all([
         repertoires.list(),
@@ -69,6 +77,7 @@ export function AddToRepertoireScreen() {
     }
   };
 
+  if (error) return <ErrorState message={toUserMessage(error)} onRetry={reload} />;
   if (loading && !data) return <LoadingView />;
 
   return (
@@ -79,6 +88,9 @@ export function AddToRepertoireScreen() {
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
+          data?.list.length ? <AppText variant="heading">Escolha um repertório</AppText> : null
+        }
+        ListFooterComponent={
           <View style={styles.create}>
             <TextField
               label="Novo repertório"
@@ -93,11 +105,6 @@ export function AddToRepertoireScreen() {
               disabled={!newName.trim()}
               loading={busy}
             />
-            {(data?.list ?? []).length > 0 ? (
-              <AppText variant="heading" style={styles.sectionTitle}>
-                Ou escolha um existente
-              </AppText>
-            ) : null}
           </View>
         }
         renderItem={({ item }) => {

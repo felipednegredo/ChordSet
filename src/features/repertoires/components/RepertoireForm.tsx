@@ -36,6 +36,7 @@ export function RepertoireForm({
   library,
 }: RepertoireFormProps) {
   const { colors } = useTheme();
+  const [choosing, setChoosing] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [search, setSearch] = useState('');
   const candidates = useMemo(() => searchSongs(library ?? [], { text: search }), [library, search]);
@@ -62,7 +63,14 @@ export function RepertoireForm({
       date: dateText.trim() && !date ? 'Use o formato DD/MM/AAAA.' : undefined,
     };
     setErrors(found);
-    if (found.name || found.date) return;
+    if (found.name || found.date) {
+      setChoosing(false);
+      return;
+    }
+    if (library && !choosing) {
+      setChoosing(true);
+      return;
+    }
     submitting.current = true;
     setSaving(true);
     try {
@@ -82,59 +90,66 @@ export function RepertoireForm({
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <TextField
-          label="Nome"
-          value={name}
-          onChangeText={setName}
-          error={errors.name}
-          placeholder="Ex.: Culto Domingo"
-          maxLength={120}
-          autoCapitalize="sentences"
-        />
-        {library && (
-          <View style={styles.row}>
-            {['Culto', 'Ensaio', 'Apresentação'].map((label) => (
-              <Chip key={label} label={label} selected={name === label} onPress={() => setName(label)} />
-            ))}
-          </View>
-        )}
-        <View style={styles.group}>
-          <TextField
-            label="Data (opcional)"
-            value={dateText}
-            onChangeText={(text) => {
-              const digits = text.replace(/\D/g, '').slice(0, 8);
-              setDateText(
-                [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('/'),
-              );
-            }}
-            error={errors.date}
-            placeholder="DD/MM/AAAA"
-            keyboardType="number-pad"
-            maxLength={10}
-          />
-          <View style={styles.row}>
-            <Chip
-              label="Hoje"
-              selected={dateText === formatIsoDate(toIsoDate(today))}
-              onPress={() => setDateText(formatIsoDate(toIsoDate(today)))}
+        {choosing ? (
+          <Button variant="ghost" label={'Voltar · ' + name} onPress={() => setChoosing(false)} />
+        ) : (
+          <>
+            {library && <AppText variant="heading">1 de 2 · Dados do repertório</AppText>}
+            <TextField
+              label="Nome"
+              value={name}
+              onChangeText={setName}
+              error={errors.name}
+              placeholder="Ex.: Culto Domingo"
+              maxLength={120}
+              autoCapitalize="sentences"
             />
-            <Chip
-              label="Próximo domingo"
-              selected={dateText === formatIsoDate(toIsoDate(sunday))}
-              onPress={() => setDateText(formatIsoDate(toIsoDate(sunday)))}
-            />
-            {dateText ? <Chip label="Sem data" icon="close" onPress={() => setDateText('')} /> : null}
-          </View>
-          <AppText variant="caption" color="textMuted">
-            A data ajuda a ordenar a lista de repertórios.
-          </AppText>
-        </View>
-        {library && (
+            {library && (
+              <View style={styles.row}>
+                {['Culto', 'Ensaio', 'Apresentação'].map((label) => (
+                  <Chip key={label} label={label} selected={name === label} onPress={() => setName(label)} />
+                ))}
+              </View>
+            )}
+            <View style={styles.group}>
+              <TextField
+                label="Data (opcional)"
+                value={dateText}
+                onChangeText={(text) => {
+                  const digits = text.replace(/\D/g, '').slice(0, 8);
+                  setDateText(
+                    [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('/'),
+                  );
+                }}
+                error={errors.date}
+                placeholder="DD/MM/AAAA"
+                keyboardType="number-pad"
+                maxLength={10}
+              />
+              <View style={styles.row}>
+                <Chip
+                  label="Hoje"
+                  selected={dateText === formatIsoDate(toIsoDate(today))}
+                  onPress={() => setDateText(formatIsoDate(toIsoDate(today)))}
+                />
+                <Chip
+                  label="Próximo domingo"
+                  selected={dateText === formatIsoDate(toIsoDate(sunday))}
+                  onPress={() => setDateText(formatIsoDate(toIsoDate(sunday)))}
+                />
+                {dateText ? <Chip label="Sem data" icon="close" onPress={() => setDateText('')} /> : null}
+              </View>
+              <AppText variant="caption" color="textMuted">
+                A data ajuda a ordenar a lista de repertórios.
+              </AppText>
+            </View>
+          </>
+        )}{' '}
+        {library && choosing && (
           <View style={styles.group}>
             <AppText variant="heading" accessibilityRole="header">
               {selected.length === 0
-                ? 'Músicas'
+                ? '2 de 2 · Músicas'
                 : `${selected.length} ${selected.length === 1 ? 'música escolhida' : 'músicas escolhidas'}`}
             </AppText>
             <AppText color="textMuted">Toque nas músicas na ordem em que vai tocar.</AppText>
@@ -164,9 +179,11 @@ export function RepertoireForm({
       <FormFooter>
         <Button
           label={
-            selected.length
-              ? `Criar com ${selected.length} ${selected.length === 1 ? 'música' : 'músicas'}`
-              : submitLabel
+            library && !choosing
+              ? 'Escolher músicas'
+              : selected.length
+                ? `Criar com ${selected.length} ${selected.length === 1 ? 'música' : 'músicas'}`
+                : submitLabel
           }
           icon="checkmark"
           onPress={submit}

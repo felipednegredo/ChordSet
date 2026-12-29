@@ -20,6 +20,7 @@ function describe(backup: Backup, plan: RestorePlan): string {
   const lines = [
     `Cópia de ${day(backup.createdAt)}`,
     '',
+    plural(backup.practice?.length ?? 0, 'treino no arquivo', 'treinos no arquivo'),
     plural(plan.newSongs, 'cifra nova', 'cifras novas'),
     plural(plan.updatedSongs, 'cifra atualizada', 'cifras atualizadas'),
     plural(plan.keptSongs, 'cifra já está em dia', 'cifras já estão em dia'),
@@ -62,7 +63,7 @@ export function BackupSection() {
       const songs = data.songs.filter((song) => song.deleted_at === null).length;
       Alert.alert(
         'Cópia salva',
-        `${plural(songs, 'cifra guardada', 'cifras guardadas')} na pasta escolhida.`,
+        `${plural(songs, 'cifra guardada', 'cifras guardadas')} e ${data.practice?.length ?? 0} treinos na pasta escolhida.`,
       );
     });
 
@@ -90,6 +91,9 @@ export function BackupSection() {
         {lastBackupAt
           ? `Última cópia em ${day(lastBackupAt)}.`
           : 'Nenhuma cópia feita neste aparelho. Sem ela, desinstalar o aplicativo apaga suas cifras.'}
+      </AppText>
+      <AppText variant="caption" color="textMuted">
+        Inclui histórico, ofensiva e conquistas. Restaurar a mesma cópia não duplica treinos.
       </AppText>
       <Button
         label="Salvar cópia"

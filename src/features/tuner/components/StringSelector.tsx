@@ -56,6 +56,13 @@ export function StringSelector({ strings, mode, onModeChange, activeString, inTu
                 },
               ]}
             >
+              <View
+                style={{
+                  height: 20,
+                  width: Math.max(1, string.number * 0.65),
+                  backgroundColor: selected ? colors.onTape : active ? colors.success : colors.textMuted,
+                }}
+              />
               <AppText
                 variant="title"
                 style={{ color: selected ? colors.onTape : active && inTune ? colors.success : colors.text }}
