@@ -121,4 +121,27 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 7,
+    name: 'practice_history',
+    up: async (db) => {
+      // Keep earned practice days if a song is permanently removed.
+      await db.execAsync(`
+        CREATE TABLE practice (
+          id INTEGER PRIMARY KEY,
+          song_id TEXT REFERENCES songs(id) ON DELETE SET NULL,
+          day TEXT NOT NULL,
+          exercise TEXT NOT NULL,
+          bpm INTEGER,
+          score INTEGER,
+          hits INTEGER NOT NULL,
+          evaluated INTEGER NOT NULL,
+          total INTEGER NOT NULL,
+          completed INTEGER NOT NULL
+        );
+        CREATE INDEX practice_song ON practice(song_id,id);
+        CREATE INDEX practice_days ON practice(day) WHERE completed=1 AND evaluated>0;
+      `);
+    },
+  },
 ];

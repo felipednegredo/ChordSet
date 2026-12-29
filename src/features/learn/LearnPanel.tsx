@@ -1,79 +1,102 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { useEffect, useCallback, useMemo, useRef, useState } from 'react';
+import { AppState, Modal, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { AppText, Button, Chip, IconButton, SegmentedControl, Stepper, TextField } from '../../components';
+import {
+  AppText,
+  Button,
+  SwitchRow,
+  Chip,
+  IconButton,
+  SegmentedControl,
+  Stepper,
+  TextField,
+} from '../../components';
 import { radius, spacing, useTheme } from '../../theme';
 import type { ChordSheet } from '../chords';
 import { useSettings } from '../settings/SettingsProvider';
-import {
-  chordTargets,
-  melodyTargets,
-  grade,
-  passages,
-  readRhythm,
-  stringTargets,
-  type Take,
-} from './exercise';
-import { Performance, type Run } from './Performance';
+import { chordTargets, melodyTargets, passages, readRhythm, stringTargets, type Take } from './exercise';
+import { Performance } from './Performance';
+import { evaluate, type Run } from './progress';
+import { useRepositories } from '../../database/useRepositories';
+import { useAsyncResource } from '../../hooks/useAsyncResource';
+import { toIsoDate } from '../../services/dates';
+import { ProgressCard } from './ProgressCard';
 
 type Mode = 'chords' | 'notes' | 'strings';
 function seconds(value: number) {
   return (value / 1000).toFixed(2).replace('.', ',') + ' s';
 }
 function Summary({
+  historyOpen,
   run,
-  takes,
+  result,
   replay,
   back,
+  auto,
+  round,
+  advance,
 }: {
+  historyOpen: boolean;
   run: Run;
-  takes: (Take | undefined)[];
+  result: ReturnType<typeof evaluate>;
   replay: (r: Run) => void;
   back: () => void;
+  auto: boolean;
+  round: number;
+  advance: () => void;
 }) {
-  const rows = grade(run.targets, takes, run.timing, run.bpm);
-  const usable = rows.filter((r) => r.take && r.take.correct !== null);
-  const hits = rows.filter((r) => r.take?.correct).length;
-  const tolerance = Math.min(150, (60000 / run.bpm) * 0.2);
-  const intervals = rows.filter(
-    (r) =>
-      r.delta !== null &&
-      r.take &&
-      r.take.correct !== null &&
-      rows[rows.indexOf(r) - 1]?.take?.correct != null,
-  );
-  const accurate = intervals.filter((r) => Math.abs(r.delta!) <= tolerance).length;
-  const clarity = takes.flatMap((t) => (t?.clarity != null ? [t.clarity] : []));
-  const elapsed = intervals.reduce((s, r) => s + r.gap!, 0);
-  const pulses = intervals.reduce((s, r) => s + run.timing![rows.indexOf(r) - 1].gap, 0);
-  const pitchScore = usable.length ? Math.round((100 * hits) / usable.length) : null;
-  const onTime = usable.filter((r) => r.offset !== null && Math.abs(r.offset) <= tolerance).length;
-  const timingScore = run.timing && usable.length ? Math.round((100 * onTime) / usable.length) : null;
-  const clearScore = clarity.length ? Math.round(clarity.reduce((a, b) => a + b, 0) / clarity.length) : null;
-  const held = rows.filter((r, i) => run.timing?.[i].hold !== undefined && r.take && r.take.correct !== null);
-  const holdScore = held.length
-    ? Math.round(
-        (100 * held.filter((r) => r.holdError !== null && Math.abs(r.holdError) <= tolerance).length) /
-          held.length,
-      )
-    : null;
-  const scores = [pitchScore, timingScore, clearScore, holdScore].filter((n): n is number => n !== null);
-  const worst = rows.reduce((best, r, i) => {
-    const cost = (row: typeof r) =>
-      (row.take?.correct === true ? 0 : 10000) + Math.abs(row.delta ?? 0) + Math.abs(row.holdError ?? 0);
-    return cost(r) > cost(rows[best]) ? i : best;
-  }, 0);
-  const first = Math.max(0, worst - 1),
-    end = Math.min(rows.length, Math.max(worst + 1, first + 2));
+  const {
+    rows,
+    usable,
+    hits,
+    intervals,
+    accurate,
+    elapsed,
+    pulses,
+    timingScore,
+    onTime,
+    holdScore,
+    clearScore,
+    score,
+    first,
+    end,
+    reliable,
+    advice,
+    focus,
+    nextBpm,
+  } = result;
+  const [remaining, setRemaining] = useState(auto ? 6 : null);
+  useEffect(() => {
+    if (remaining === null || historyOpen) return;
+    const timer = setTimeout(() => {
+      if (AppState.currentState !== 'active') setRemaining(null);
+      else if (remaining === 1) advance();
+      else setRemaining(remaining - 1);
+    }, 1000);
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') setRemaining(null);
+    });
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
+  }, [remaining, advance, historyOpen]);
   return (
     <View style={{ gap: 12 }}>
       <AppText variant="title">
-        {scores.length
-          ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) + ' / 100'
-          : 'Sem pontuação'}
+        {score === null ? 'Sem pontuação' : score + ' / 100'}
+        {run.timing ? ' · ' + run.bpm + ' BPM' : ''}
       </AppText>
+      <AppText variant="bodyStrong">{advice}</AppText>
+      {remaining !== null && (
+        <Button
+          label={`Pausar série · ${remaining}s${run.timing ? ' · ' + nextBpm + ' BPM' : ''}`}
+          onPress={() => setRemaining(null)}
+        />
+      )}
+      {auto && remaining === null && <Button label={`Iniciar rodada ${round + 1}`} onPress={advance} />}
       <AppText>
-        {hits} de {usable.length} passos reconhecidos, {rows.length - usable.length} inconclusivos
+        {hits} acertos em {usable.length} entradas avaliadas · {rows.length - usable.length} sem avaliação
       </AppText>
       {timingScore !== null && (
         <AppText>
@@ -81,15 +104,18 @@ function Summary({
         </AppText>
       )}
       {holdScore !== null && <AppText>Sustentação no tempo: {holdScore}%</AppText>}
-      {intervals.length > 0 && (
+      {elapsed > 0 && (
         <AppText>
           {accurate} de {intervals.length} intervalos no tempo · {Math.round((60000 * pulses) / elapsed)} BPM
           (alvo {run.bpm})
         </AppText>
       )}
-      {clarity.length > 0 && <AppText>Clareza estimada das notas: {clearScore}% de periodicidade</AppText>}
-      <Button label="Repetir trecho" onPress={() => replay(run)} />
-      {rows.length > 1 && (
+      {clearScore !== null && <AppText>Clareza estimada das notas: {clearScore}% de periodicidade</AppText>}
+      <Button variant={auto ? 'secondary' : 'primary'} label="Repetir trecho" onPress={() => replay(run)} />
+      {reliable && remaining === null && nextBpm > run.bpm && !auto && (
+        <Button label={`Tocar a ${nextBpm} BPM`} onPress={() => replay({ ...run, bpm: nextBpm })} />
+      )}
+      {focus && rows.length > 1 && (
         <Button
           variant="secondary"
           label={`Treinar ${rows[first].target.label} → ${rows[end - 1].target.label}`}
@@ -115,7 +141,7 @@ function Summary({
                   : 'Rever posição'
               : 'Sem entrada'}
           </AppText>
-          {row.gap !== null && (
+          {row.take?.correct != null && rows[i - 1]?.take?.correct != null && row.gap !== null && (
             <AppText>
               Intervalo {seconds(row.gap)}
               {row.delta !== null
@@ -123,12 +149,12 @@ function Summary({
                 : ''}
             </AppText>
           )}
-          {row.offset !== null && (
+          {row.take?.correct != null && row.offset !== null && (
             <AppText>
               Entrada {seconds(Math.abs(row.offset))} {row.offset >= 0 ? 'após' : 'antes do'} pulso
             </AppText>
           )}
-          {row.holdError !== null && (
+          {row.take?.correct != null && row.holdError !== null && (
             <AppText>
               Sustentação {seconds(row.duration!)} · {seconds(Math.abs(row.holdError))}{' '}
               {row.holdError >= 0 ? 'a mais' : 'a menos'}
@@ -141,12 +167,14 @@ function Summary({
 }
 
 export function LearnPanel({
+  songId,
   sheet,
   capo,
   tempo,
   title,
   onClose,
 }: {
+  songId: string;
   sheet: ChordSheet;
   capo: number;
   tempo: number | null;
@@ -167,8 +195,61 @@ export function LearnPanel({
   const [marking, setMarking] = useState(false);
   const tempoTaps = useRef<number[]>([]);
   const [help, setHelp] = useState(false);
-  const [run, setRun] = useState<Run | null>(null),
-    [takes, setTakes] = useState<(Take | undefined)[] | null>(null);
+  const [run, setRun] = useState<Run | null>(null);
+  const { practice } = useRepositories();
+  const {
+    data: progress,
+    reload,
+    error,
+  } = useAsyncResource(useCallback(() => practice.progress(songId), [practice, songId]));
+  const [series, setSeries] = useState(false);
+  const [round, setRound] = useState(1);
+  const [result, setResult] = useState<ReturnType<typeof evaluate> | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [completed, setCompleted] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const scroll = useRef<ScrollView>(null);
+  useEffect(() => {
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  }, [run, result]);
+  const exercise =
+    mode === 'notes'
+      ? 'Notas'
+      : mode === 'strings'
+        ? 'Cordas · ' + sections[section]?.chords[shape]
+        : 'Acordes · ' + sections[section]?.label;
+  const finish = useCallback(
+    (takes: (Take | undefined)[], complete: boolean) => {
+      if (!run) return;
+      const report = evaluate(run, takes);
+      setSaveFailed(false);
+      setResult(report);
+      setCompleted(complete);
+      if (!takes.some(Boolean)) return;
+      void practice
+        .save({
+          songId,
+          day: toIsoDate(new Date()),
+          exercise,
+          bpm: run.timing ? run.bpm : null,
+          score: report.score,
+          hits: report.hits,
+          evaluated: report.usable.length,
+          total: run.targets.length,
+          completed: complete,
+        })
+        .then(reload)
+        .catch(() => setSaveFailed(true));
+    },
+    [run, practice, songId, exercise, reload],
+  );
+  const advance = useCallback(() => {
+    if (!run || !result) return;
+    setRound((n) => n + 1);
+    setRun({ ...run, bpm: result.nextBpm });
+    setHistoryOpen(false);
+    setResult(null);
+  }, [run, result]);
   const chords = sections[section]?.chords ?? [];
   const targets =
     mode === 'notes'
@@ -193,10 +274,14 @@ export function LearnPanel({
     setBpm(String(Math.max(30, Math.min(240, (validBpm ? Number(bpm) : 80) + delta))));
   const back = useCallback(() => {
     setRun(null);
-    setTakes(null);
+    setHistoryOpen(false);
+    setResult(null);
+    setRound(1);
   }, []);
   const replay = (r: Run) => {
-    setTakes(null);
+    setHistoryOpen(false);
+    setResult(null);
+    setRound(1);
     setRun(r);
   };
   const changeSection = (i: number) => {
@@ -222,6 +307,7 @@ export function LearnPanel({
     <Modal visible animationType="slide" onRequestClose={onClose}>
       <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
         <ScrollView
+          ref={scroll}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{
             padding: spacing.lg,
@@ -237,16 +323,49 @@ export function LearnPanel({
             </AppText>
             <IconButton icon="close" onPress={onClose} accessibilityLabel="Voltar à cifra" />
           </View>
+          {saveFailed && <AppText color="danger">Não foi possível salvar um treino neste aparelho.</AppText>}
+          {(!run || result) &&
+            (error ? (
+              <Button label="Recarregar histórico" onPress={reload} />
+            ) : (
+              progress && <ProgressCard progress={progress} onToggle={setHistoryOpen} />
+            ))}
+          {run && series && (
+            <AppText variant="label">
+              Rodada {round} de 3{run.timing ? ' · ' + run.bpm + ' BPM' : ''}
+            </AppText>
+          )}
           {run ? (
-            takes ? (
-              <Summary run={run} takes={takes} replay={replay} back={back} />
+            result ? (
+              <>
+                {!completed && (
+                  <AppText color="textMuted">
+                    Treino parcial. Conclua uma rodada para contar na ofensiva.
+                  </AppText>
+                )}
+                {series && completed && (!result.reliable || round === 3) && (
+                  <AppText color="textMuted">
+                    {!result.reliable ? 'Série pausada por falta de leituras.' : 'Série concluída!'}
+                  </AppText>
+                )}
+                <Summary
+                  historyOpen={historyOpen}
+                  run={run}
+                  result={result}
+                  replay={replay}
+                  back={back}
+                  round={round}
+                  auto={series && completed && result.reliable && round < 3}
+                  advance={advance}
+                />
+              </>
             ) : (
               <Performance
                 run={run}
                 a4={settings.a4Reference}
                 instrument={settings.chordInstrument}
                 left={settings.leftHanded}
-                onFinish={setTakes}
+                onFinish={finish}
                 onCancel={back}
               />
             )
@@ -444,6 +563,15 @@ export function LearnPanel({
                     />
                   )}
                 </>
+              )}
+              <SwitchRow label="Repetir automaticamente · 3 rodadas" value={series} onChange={setSeries} />
+              {series && (
+                <AppText variant="caption" color="textMuted">
+                  Pausa de 6 segundos entre rodadas.{' '}
+                  {timed
+                    ? 'O andamento sobe até 5 BPM se todas as entradas forem avaliadas e cada indicador atingir 85%.'
+                    : 'Toque no seu ritmo. Ative o metrônomo para progredir em BPM.'}
+                </AppText>
               )}
               <Button
                 label="Iniciar treino"

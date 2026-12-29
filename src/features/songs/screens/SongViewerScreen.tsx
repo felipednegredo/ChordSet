@@ -158,6 +158,7 @@ export function SongViewerScreen() {
 
       {learning && (
         <LearnPanel
+          songId={song.id}
           title={song.title}
           sheet={transposed}
           capo={viewer.capo}
