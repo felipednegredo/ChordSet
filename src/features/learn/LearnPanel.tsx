@@ -1,8 +1,10 @@
+import { PracticeCue } from './PracticeCue';
 import { useEffect, useCallback, useMemo, useRef, useState } from 'react';
 import { AppState, Modal, ScrollView, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   AppText,
+  Disclosure,
   Button,
   SwitchRow,
   Chip,
@@ -20,6 +22,7 @@ import { evaluate, type Run } from './progress';
 import { useRepositories } from '../../database/useRepositories';
 import { useAsyncResource } from '../../hooks/useAsyncResource';
 import { toIsoDate } from '../../services/dates';
+import { points } from './stats';
 import { ProgressCard } from './ProgressCard';
 
 type Mode = 'chords' | 'notes' | 'strings';
@@ -65,6 +68,8 @@ function Summary({
     focus,
     nextBpm,
   } = result;
+  const [details, setDetails] = useState(false);
+  const { colors } = useTheme();
   const [remaining, setRemaining] = useState(auto ? 6 : null);
   useEffect(() => {
     if (remaining === null || historyOpen) return;
@@ -98,26 +103,42 @@ function Summary({
       <AppText>
         {hits} acertos em {usable.length} entradas avaliadas · {rows.length - usable.length} sem avaliação
       </AppText>
-      {timingScore !== null && (
-        <AppText>
-          Entradas no pulso: {onTime} de {usable.length} ({timingScore}%)
-        </AppText>
+      {(
+        [
+          ['Precisão', usable.length ? Math.round((hits * 100) / usable.length) : null],
+          ['Pulso', timingScore],
+          ['Sustentação', holdScore],
+          ['Clareza', clearScore],
+        ] as const
+      ).map(([name, value]) =>
+        value === null ? null : (
+          <View key={name} style={{ gap: 6 }}>
+            <AppText variant="label">
+              {name} · {value}%
+            </AppText>
+            <View style={{ height: 7, backgroundColor: colors.raised, borderRadius: 5, overflow: 'hidden' }}>
+              <View
+                style={{
+                  width: `${value}%`,
+                  height: 7,
+                  backgroundColor: value >= 85 ? colors.success : colors.bridge,
+                }}
+              />
+            </View>
+          </View>
+        ),
       )}
-      {holdScore !== null && <AppText>Sustentação no tempo: {holdScore}%</AppText>}
-      {elapsed > 0 && (
-        <AppText>
-          {accurate} de {intervals.length} intervalos no tempo · {Math.round((60000 * pulses) / elapsed)} BPM
-          (alvo {run.bpm})
-        </AppText>
-      )}
-      {clearScore !== null && <AppText>Clareza estimada das notas: {clearScore}% de periodicidade</AppText>}
-      <Button variant={auto ? 'secondary' : 'primary'} label="Repetir trecho" onPress={() => replay(run)} />
-      {reliable && remaining === null && nextBpm > run.bpm && !auto && (
+      <Button
+        variant={auto || focus || nextBpm > run.bpm ? 'secondary' : 'primary'}
+        label="Repetir trecho"
+        onPress={() => replay(run)}
+      />
+      {reliable && !focus && remaining === null && nextBpm > run.bpm && !auto && (
         <Button label={`Tocar a ${nextBpm} BPM`} onPress={() => replay({ ...run, bpm: nextBpm })} />
       )}
       {focus && rows.length > 1 && (
         <Button
-          variant="secondary"
+          variant={auto ? 'secondary' : 'primary'}
           label={`Treinar ${rows[first].target.label} → ${rows[end - 1].target.label}`}
           onPress={() =>
             replay({
@@ -129,39 +150,61 @@ function Summary({
         />
       )}
       <Button variant="ghost" label="Escolher outro treino" onPress={back} />
-      {rows.map((row, i) => (
-        <View key={i} style={{ gap: 3 }}>
-          <AppText variant="bodyStrong">
-            {i + 1}. {row.target.label} ·{' '}
-            {row.take
-              ? row.take.correct === null
-                ? 'Som inconclusivo'
-                : row.take.correct
-                  ? 'Acertou'
-                  : 'Rever posição'
-              : 'Sem entrada'}
+      <Disclosure
+        title="Detalhes por entrada"
+        open={details}
+        onToggle={() => {
+          setDetails(!details);
+          setRemaining(null);
+        }}
+      >
+        {timingScore !== null && (
+          <AppText>
+            Entradas no pulso: {onTime} de {usable.length} ({timingScore}%)
           </AppText>
-          {row.take?.correct != null && rows[i - 1]?.take?.correct != null && row.gap !== null && (
-            <AppText>
-              Intervalo {seconds(row.gap)}
-              {row.delta !== null
-                ? ` · ${seconds(Math.abs(row.delta))} ${row.delta >= 0 ? 'a mais' : 'a menos'}`
-                : ''}
+        )}
+        {holdScore !== null && <AppText>Sustentação no tempo: {holdScore}%</AppText>}
+        {elapsed > 0 && (
+          <AppText>
+            {accurate} de {intervals.length} intervalos no tempo · {Math.round((60000 * pulses) / elapsed)}{' '}
+            BPM (alvo {run.bpm})
+          </AppText>
+        )}
+        {clearScore !== null && <AppText>Clareza estimada das notas: {clearScore}% de periodicidade</AppText>}
+        {rows.map((row, i) => (
+          <View key={i} style={{ gap: 3 }}>
+            <AppText variant="bodyStrong">
+              {i + 1}. {row.target.label} ·{' '}
+              {row.take
+                ? row.take.correct === null
+                  ? 'Som inconclusivo'
+                  : row.take.correct
+                    ? 'Acertou'
+                    : 'Rever posição'
+                : 'Sem entrada'}
             </AppText>
-          )}
-          {row.take?.correct != null && row.offset !== null && (
-            <AppText>
-              Entrada {seconds(Math.abs(row.offset))} {row.offset >= 0 ? 'após' : 'antes do'} pulso
-            </AppText>
-          )}
-          {row.take?.correct != null && row.holdError !== null && (
-            <AppText>
-              Sustentação {seconds(row.duration!)} · {seconds(Math.abs(row.holdError))}{' '}
-              {row.holdError >= 0 ? 'a mais' : 'a menos'}
-            </AppText>
-          )}
-        </View>
-      ))}
+            {row.take?.correct != null && rows[i - 1]?.take?.correct != null && row.gap !== null && (
+              <AppText>
+                Intervalo {seconds(row.gap)}
+                {row.delta !== null
+                  ? ` · ${seconds(Math.abs(row.delta))} ${row.delta >= 0 ? 'a mais' : 'a menos'}`
+                  : ''}
+              </AppText>
+            )}
+            {row.take?.correct != null && row.offset !== null && (
+              <AppText>
+                Entrada {seconds(Math.abs(row.offset))} {row.offset >= 0 ? 'após' : 'antes do'} pulso
+              </AppText>
+            )}
+            {row.take?.correct != null && row.holdError !== null && (
+              <AppText>
+                Sustentação {seconds(row.duration!)} · {seconds(Math.abs(row.holdError))}{' '}
+                {row.holdError >= 0 ? 'a mais' : 'a menos'}
+              </AppText>
+            )}
+          </View>
+        ))}
+      </Disclosure>
     </View>
   );
 }
@@ -207,6 +250,7 @@ export function LearnPanel({
   const [result, setResult] = useState<ReturnType<typeof evaluate> | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [completed, setCompleted] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const scroll = useRef<ScrollView>(null);
   useEffect(() => {
@@ -222,6 +266,7 @@ export function LearnPanel({
     (takes: (Take | undefined)[], complete: boolean) => {
       if (!run) return;
       const report = evaluate(run, takes);
+      setSaved(false);
       setSaveFailed(false);
       setResult(report);
       setCompleted(complete);
@@ -237,11 +282,22 @@ export function LearnPanel({
           evaluated: report.usable.length,
           total: run.targets.length,
           completed: complete,
+          detail:
+            mode === 'chords'
+              ? report.usable.map((row) => ({
+                  chord: row.target.shape,
+                  hit: row.take?.correct === true,
+                  instrument: settings.chordInstrument,
+                }))
+              : [],
         })
-        .then(reload)
+        .then(() => {
+          setSaved(true);
+          return reload();
+        })
         .catch(() => setSaveFailed(true));
     },
-    [run, practice, songId, exercise, reload],
+    [run, practice, songId, exercise, reload, mode, settings.chordInstrument],
   );
   const advance = useCallback(() => {
     if (!run || !result) return;
@@ -338,6 +394,13 @@ export function LearnPanel({
           {run ? (
             result ? (
               <>
+                {completed && !!result.usable.length && saved && !saveFailed && (
+                  <PracticeCue signal={round}>
+                    <AppText variant="label" color="success" accessibilityLiveRegion="polite">
+                      +{points(result.hits, result.rows.length)} XP · Rodada concluída
+                    </AppText>
+                  </PracticeCue>
+                )}
                 {!completed && (
                   <AppText color="textMuted">
                     Treino parcial. Conclua uma rodada para contar na ofensiva.

@@ -1,3 +1,6 @@
+import { summarize, difficulty } from '../stats';
+import { createBackupRepository } from '../../backup/backupRepository';
+import { parseBackup, serializeBackup } from '../../backup/format';
 import { toIsoDate } from '../../../services/dates';
 import { runMigrations } from '../../../database/migrate';
 import { openTestDatabase } from '../../../database/__tests__/testDatabase';
@@ -82,4 +85,84 @@ test('history is per song, streak is shared, partial sessions and silence do not
   expect(another.recent).toHaveLength(0);
   expect(another.streak.current).toBe(1);
   expect((await repo.progress(session.songId)).recent).toHaveLength(3);
+});
+
+test('restores session identities once, including practice after a song was purged', async () => {
+  const db = openTestDatabase();
+  await runMigrations(db);
+  const [{ id }] = await db.getAllAsync<{ id: string }>('SELECT id FROM songs');
+  const practice = createPracticeRepository(db);
+  const day = toIsoDate(new Date());
+  const s = {
+    day,
+    songId: id,
+    exercise: 'Acordes',
+    bpm: 100,
+    score: 100,
+    hits: 1,
+    evaluated: 1,
+    total: 1,
+    completed: true,
+    detail: [{ chord: 'G', instrument: 'guitar', hit: true }],
+  };
+  await practice.save(s);
+  await practice.save(s);
+  const saved = await createBackupRepository(db).read();
+  const text = serializeBackup({ ...saved, settings: {}, createdAt: day });
+  const copy = parseBackup(text);
+  const other = openTestDatabase();
+  await runMigrations(other);
+  const backup = createBackupRepository(other);
+  await backup.restore(copy);
+  await backup.restore(copy);
+  const stats = await createPracticeRepository(other).stats('guitar');
+  expect(stats).toMatchObject({
+    today: 2,
+    total: 2,
+    xp: 30,
+    chain: { current: 1 },
+    mastery: [{ chord: 'G', days: 1, level: 1 }],
+  });
+  expect((await createPracticeRepository(other).stats('ukulele')).mastery).toHaveLength(0);
+  const old = JSON.parse(text);
+  old.version = 2;
+  delete old.practice;
+  delete old.counts.practice;
+  await backup.restore(parseBackup(JSON.stringify(old)));
+  expect((await backup.read()).practice).toHaveLength(2);
+  const bad = JSON.parse(text);
+  bad.practice[0].detail = '{}';
+  expect(() => parseBackup(JSON.stringify(bad))).toThrow('danificado');
+  await other.execAsync('PRAGMA foreign_keys=ON');
+  await other.runAsync('DELETE FROM songs WHERE id=?', id);
+  const after = await backup.read();
+  expect(after.practice?.[0].song_id).toBeNull();
+  expect(parseBackup(serializeBackup({ ...after, settings: {}, createdAt: day })).practice).toHaveLength(2);
+});
+
+test('mastery requires distinct days, accuracy and tempo', () => {
+  const sessions = days.map((day) => ({
+    day,
+    id: day,
+    song_id: 's',
+    exercise: 'Acordes',
+    bpm: 110,
+    score: 100,
+    hits: 1,
+    evaluated: 1,
+    total: 1,
+    completed: 1,
+    detail: JSON.stringify([{ chord: 'D', instrument: 'guitar', hit: true }]),
+  }));
+  expect(summarize(sessions, days[6], 'guitar').mastery[0].level).toBe(5);
+  expect(
+    summarize(
+      sessions.map((s) => ({ ...s, bpm: 70 })),
+      days[6],
+      'guitar',
+    ).mastery[0].level,
+  ).toBe(4);
+  expect(summarize(sessions, days[2], 'guitar').mastery[0].level).toBe(3);
+  expect(difficulty('texto')).toBe('Sem acordes');
+  expect(difficulty('[G]teste')).toBe('Básica');
 });

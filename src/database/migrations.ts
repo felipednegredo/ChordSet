@@ -144,4 +144,16 @@ export const MIGRATIONS: Migration[] = [
       `);
     },
   },
+  {
+    version: 8,
+    name: 'practice_identity',
+    up: async (db) => {
+      await db.execAsync(`
+ ALTER TABLE practice ADD COLUMN uid TEXT;
+ ALTER TABLE practice ADD COLUMN detail TEXT NOT NULL DEFAULT '[]';
+ UPDATE practice SET uid=lower(hex(randomblob(16)));
+ CREATE UNIQUE INDEX practice_identity ON practice(uid);
+ `);
+    },
+  },
 ];

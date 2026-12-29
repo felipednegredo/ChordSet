@@ -65,6 +65,7 @@ function NewRepertoire() {
   const { repertoires, songs } = useRepositories();
   const library = useAsyncResource(useCallback(() => songs.list(), [songs]));
 
+  if (library.error) return <ErrorState message={toUserMessage(library.error)} onRetry={library.reload} />;
   const create = async (input: RepertoireInput, songIds: string[]) => {
     try {
       const repertoire = await repertoires.create(input);
@@ -146,7 +147,7 @@ export function EditRepertoireScreen() {
       submitLabel="Salvar alterações"
       onSubmit={save}
       footer={
-        <Button label="Excluir repertório" icon="trash-outline" variant="danger" onPress={confirmDelete} />
+        <Button label="Excluir repertório" icon="trash-outline" variant="ghost" onPress={confirmDelete} />
       }
     />
   );

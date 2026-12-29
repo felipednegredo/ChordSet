@@ -33,28 +33,37 @@ export default function TabsLayout() {
           borderTopColor: colors.line,
           height: 68 + insets.bottom,
         },
-        tabBarLabelStyle: { fontFamily: fonts.textBold, fontWeight: 'normal', fontSize: 13 },
+        tabBarLabelStyle: { fontFamily: fonts.textBold, fontWeight: 'normal', fontSize: 12 },
         tabBarIconStyle: styles.icon,
         sceneStyle: { backgroundColor: colors.background },
       }}
     >
+      <Tabs.Screen name="index" options={{ title: 'Início', tabBarIcon: tabIcon('home-outline', 'home') }} />
       <Tabs.Screen
-        name="index"
+        name="library"
         options={{ title: 'Cifras', tabBarIcon: tabIcon('musical-notes-outline', 'musical-notes') }}
       />
       <Tabs.Screen
-        name="repertoires"
-        options={{ title: 'Repertórios', tabBarIcon: tabIcon('list-outline', 'list') }}
+        name="study"
+        options={{ title: 'Aprender', tabBarIcon: tabIcon('school-outline', 'school') }}
       />
       <Tabs.Screen
-        name="tuner"
-        options={{ title: 'Afinador', tabBarIcon: tabIcon('pulse-outline', 'pulse') }}
+        name="repertoires"
+        options={{ title: 'Repertórios', tabBarLabel: 'Listas', tabBarIcon: tabIcon('list-outline', 'list') }}
+      />
+      <Tabs.Screen
+        name="tools"
+        options={{
+          title: 'Ferramentas',
+          tabBarLabel: 'Kit',
+          tabBarIcon: tabIcon('construct-outline', 'construct'),
+        }}
       />
     </Tabs>
   );
 }
 
 const styles = StyleSheet.create({
-  icon: { width: 72, height: 36, alignItems: 'center', justifyContent: 'flex-end' },
+  icon: { width: 46, height: 36, alignItems: 'center', justifyContent: 'flex-end' },
   marker: { position: 'absolute', top: -5, left: 0, right: 0, height: 3 },
 });

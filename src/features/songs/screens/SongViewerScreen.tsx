@@ -43,16 +43,17 @@ export function SongViewerScreen() {
   const router = useRouter();
   const { colors } = useTheme();
   const compact = useWindowDimensions().height < COMPACT_HEIGHT;
-  const params = useLocalSearchParams<{ id: string; entryId?: string }>();
+  const params = useLocalSearchParams<{ id: string; entryId?: string; learn?: string }>();
   const viewer = useSongViewer(params.id, params.entryId || undefined);
   const { settings, updateSettings } = useSettings();
 
   const scrollRef = useRef<ScrollView>(null);
-  const autoScroll = useAutoScroll(scrollRef, settings.autoScrollSpeed);
+  const speed = settings.songSpeeds[params.id] ?? settings.autoScrollSpeed;
+  const autoScroll = useAutoScroll(scrollRef, speed);
   const { contentRef, current: currentSection, ...tracker } = useSectionTracker(scrollRef);
   const [selectedChord, setSelectedChord] = useState({ chord: '', variation: 0 });
   const [panel, setPanel] = useState<ToolbarPanel>(null);
-  const [learning, setLearning] = useState(false);
+  const [learning, setLearning] = useState(params.learn === '1');
   const [showChords, setShowChords] = useState(true);
   const [controlsVisible, setControlsVisible] = useState(true);
 
@@ -310,8 +311,10 @@ export function SongViewerScreen() {
               tracker.followScroll();
               autoScroll.toggle();
             }}
-            scrollSpeed={settings.autoScrollSpeed}
-            onScrollSpeedChange={(autoScrollSpeed) => updateSettings({ autoScrollSpeed })}
+            scrollSpeed={speed}
+            onScrollSpeedChange={(autoScrollSpeed) =>
+              updateSettings({ songSpeeds: { ...settings.songSpeeds, [params.id]: autoScrollSpeed } })
+            }
             hasRhythm={strumPattern !== null}
             chordPanel={
               <View style={styles.chordPanel}>

@@ -17,6 +17,8 @@ import { useDiscardGuard } from '../../../hooks/useDiscardGuard';
 import { spacing, useTheme } from '../../../theme';
 import type { SongInput } from '../../../types';
 import {
+  parseChordSheet,
+  splitLabelledSections,
   clampCapo,
   extractMetadata,
   hasSameText,
@@ -24,6 +26,7 @@ import {
   MAX_CAPO,
   normalizeToChordPro,
 } from '../../chords';
+import { ChordSheetView } from './ChordSheetView';
 import { StrumPatternView } from '../../rhythm/components/StrumPatternView';
 import {
   clampTempo,
@@ -88,6 +91,7 @@ export function SongForm({
   const [keyFound, setKeyFound] = useState(false);
   /** What to check in a cifra that was just imported. */
   const [notice, setNotice] = useState<string | null>(null);
+  const [preview, setPreview] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [value, setValue] = useState<SongInput>(initialValue);
   const [errors, setErrors] = useState<SongFormErrors>({});
@@ -236,6 +240,11 @@ export function SongForm({
     >
       <ScrollView ref={scrollRef} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {header}
+        {isNew && (
+          <AppText variant="heading">
+            {value.content.trim() ? '2 de 2 · Confira a cifra e o tom' : '1 de 2 · Importe ou cole sua cifra'}
+          </AppText>
+        )}
         {isNew ? (
           <SegmentedControl<Source>
             options={[
@@ -287,6 +296,24 @@ export function SongForm({
                 />
               ) : null}
             </View>
+            {!!value.content.trim() && (
+              <Disclosure
+                title="Prévia do texto original"
+                summary="Confira o alinhamento antes de salvar"
+                open={preview}
+                onToggle={() => setPreview(!preview)}
+              >
+                {preview && (
+                  <ChordSheetView
+                    sheet={splitLabelledSections(parseChordSheet(value.content))}
+                    fontSize={18}
+                    showChords
+                    onChordPress={() => undefined}
+                    sectionRef={() => undefined}
+                  />
+                )}
+              </Disclosure>
+            )}
             <TextField
               label="Título"
               value={value.title}

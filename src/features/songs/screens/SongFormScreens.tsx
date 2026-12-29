@@ -142,7 +142,7 @@ export function EditSongScreen() {
       submitLabel="Salvar alterações"
       onSubmit={save}
       header={song.sourceUrl ? <SourceLink url={song.sourceUrl} /> : undefined}
-      footer={<Button label="Excluir cifra" icon="trash-outline" variant="danger" onPress={confirmDelete} />}
+      footer={<Button label="Excluir cifra" icon="trash-outline" variant="ghost" onPress={confirmDelete} />}
     />
   );
 }

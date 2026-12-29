@@ -49,9 +49,13 @@ function Stage() {
   const params = useLocalSearchParams<{ id: string; entryId?: string }>();
   const viewer = useSongViewer(params.id, params.entryId || undefined);
   const { settings } = useSettings();
+  const [menu, setMenu] = useState(false);
   const [locked, setLocked] = useState(false);
   const scrollRef = useRef<ScrollView>(null);
-  const { isScrolling, toggle, stop, scrollHandlers } = useAutoScroll(scrollRef, settings.autoScrollSpeed);
+  const { isScrolling, toggle, stop, scrollHandlers } = useAutoScroll(
+    scrollRef,
+    settings.songSpeeds[params.id] ?? settings.autoScrollSpeed,
+  );
   const pager = usePager(scrollRef);
   const { song, navigation, entry } = viewer;
   const displayed = useDisplayedSheet(song, {
@@ -126,7 +130,10 @@ function Stage() {
           <>
             <IconButton
               icon="lock-open-outline"
-              onPress={() => setLocked(true)}
+              onPress={() => {
+                setMenu(false);
+                setLocked(true);
+              }}
               accessibilityLabel="Travar a tela"
             />
             <IconButton icon="close" onPress={() => router.back()} accessibilityLabel="Sair do modo palco" />
@@ -134,9 +141,50 @@ function Stage() {
         )}
       </View>
 
+      {entry && !locked && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ expanded: menu }}
+          onPress={() => {
+            stop();
+            setMenu(!menu);
+          }}
+          style={{
+            paddingHorizontal: 16,
+            minHeight: 48,
+            justifyContent: 'center',
+            backgroundColor: colors.surface,
+          }}
+        >
+          <AppText variant="label" numberOfLines={2}>
+            {menu
+              ? 'Fechar lista'
+              : next
+                ? `A seguir · ${next.song.title} · ${next.key ?? next.song.currentKey} · capo ${next.capo ?? next.song.capo}`
+                : 'Fim · Escolher música'}{' '}
+            ▾
+          </AppText>
+        </Pressable>
+      )}
+      {menu && !locked && (
+        <ScrollView style={styles.flex}>
+          {navigation.entries.map((item, i) => (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              onPress={() => (item.id === entry?.id ? setMenu(false) : open(item))}
+              style={{ minHeight: 60, padding: 16 }}
+            >
+              <AppText color={item.id === entry?.id ? 'chord' : 'text'}>
+                {i + 1}. {item.song.title}
+              </AppText>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
       <ScrollView
         ref={scrollRef}
-        style={styles.flex}
+        style={[styles.flex, menu && { display: 'none' }]}
         contentContainerStyle={styles.sheet}
         scrollEnabled={!locked}
         scrollEventThrottle={scrollHandlers.scrollEventThrottle}
@@ -170,7 +218,7 @@ function Stage() {
         </View>
       </ScrollView>
 
-      {locked ? (
+      {menu && !locked ? null : locked ? (
         <Pressable
           onLongPress={() => setLocked(false)}
           delayLongPress={600}

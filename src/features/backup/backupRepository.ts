@@ -1,7 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 import { SEED_SONGS } from '../../database/seed';
-import type { BackupData, BackupEntry, BackupRepertoire, BackupSong } from './format';
+import type { BackupData, BackupPractice, BackupEntry, BackupRepertoire, BackupSong } from './format';
 
 const SONG_COLUMNS = [
   'id',
@@ -90,7 +90,7 @@ export function createBackupRepository(db: SQLiteDatabase): BackupRepository {
     const local = await db.getAllAsync<Pick<BackupSong, 'id' | 'title' | 'content'>>(
       `SELECT id, title, content FROM songs
        WHERE created_at = updated_at AND deleted_at IS NULL
-         AND id NOT IN (SELECT song_id FROM repertoire_songs)`,
+         AND id NOT IN (SELECT song_id FROM repertoire_songs) AND id NOT IN (SELECT song_id FROM practice WHERE song_id IS NOT NULL)`,
     );
     const { total } = (await db.getFirstAsync<{ total: number }>('SELECT COUNT(*) AS total FROM songs'))!;
     const examples = local.filter((song) =>
@@ -111,6 +111,9 @@ export function createBackupRepository(db: SQLiteDatabase): BackupRepository {
   return {
     async read() {
       return {
+        practice: await db.getAllAsync<BackupPractice>(
+          'SELECT uid AS id,song_id,day,exercise,bpm,score,hits,evaluated,total,completed,detail FROM practice ORDER BY id',
+        ),
         songs: await db.getAllAsync<BackupSong>(`SELECT ${SONG_COLUMNS.join(', ')} FROM songs ORDER BY id`),
         repertoires: await db.getAllAsync<BackupRepertoire>(
           `SELECT ${REPERTOIRE_COLUMNS.join(', ')} FROM repertoires ORDER BY id`,
@@ -145,6 +148,22 @@ export function createBackupRepository(db: SQLiteDatabase): BackupRepository {
         const songs = await stamps('songs');
         for (const song of data.songs) {
           if (decide(song, songs.get(song.id)) !== 'keep') await upsert('songs', SONG_COLUMNS, song);
+        }
+        for (const r of data.practice ?? []) {
+          await db.runAsync(
+            'INSERT INTO practice(uid,song_id,day,exercise,bpm,score,hits,evaluated,total,completed,detail) VALUES(?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(uid) DO NOTHING',
+            r.id,
+            r.song_id,
+            r.day,
+            r.exercise,
+            r.bpm,
+            r.score,
+            r.hits,
+            r.evaluated,
+            r.total,
+            r.completed,
+            r.detail,
+          );
         }
         const repertoires = await stamps('repertoires');
         for (const repertoire of data.repertoires) {
