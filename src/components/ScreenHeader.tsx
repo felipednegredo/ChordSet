@@ -6,23 +6,31 @@ import { spacing } from '../theme';
 
 export interface ScreenHeaderProps {
   title: string;
+  summary?: string;
   actions?: ReactNode;
 }
 
 /** Large in-content title used by the tab screens. */
-export function ScreenHeader({ title, actions }: ScreenHeaderProps) {
+export function ScreenHeader({ title, actions, summary }: ScreenHeaderProps) {
   return (
     <View style={styles.row}>
-      <AppText variant="display" accessibilityRole="header" style={styles.title}>
-        {title}
-      </AppText>
+      <View style={styles.title}>
+        <AppText variant="display" accessibilityRole="header">
+          {title}
+        </AppText>
+        {summary ? (
+          <AppText variant="caption" color="textMuted" accessibilityLiveRegion="polite">
+            {summary}
+          </AppText>
+        ) : null}
+      </View>
       {actions ? <View style={styles.actions}>{actions}</View> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 52 },
-  title: { flex: 1 },
+  row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm, minHeight: 52 },
+  title: { flexGrow: 1 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
 });

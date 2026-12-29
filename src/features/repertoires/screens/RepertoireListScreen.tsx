@@ -115,6 +115,9 @@ export function RepertoireListScreen() {
       <View style={styles.header}>
         <ScreenHeader
           title="Repertórios"
+          summary={
+            results ? `${results.length} ${results.length === 1 ? 'repertório' : 'repertórios'}` : undefined
+          }
           actions={
             <>
               <IconButton
@@ -134,11 +137,6 @@ export function RepertoireListScreen() {
         />
         {data?.length || search ? (
           <SearchField value={search} onChangeText={setSearch} placeholder="Buscar repertório por nome" />
-        ) : null}
-        {results?.length ? (
-          <AppText variant="caption" color="textMuted" accessibilityLiveRegion="polite">
-            {results.length} {results.length === 1 ? 'repertório' : 'repertórios'}
-          </AppText>
         ) : null}
       </View>
       <UndoDeleteBar actions={repertoires} onRestored={reload} />
@@ -180,10 +178,10 @@ export function RepertoireListScreen() {
 
 const styles = StyleSheet.create({
   header: {
-    gap: spacing.md,
+    gap: spacing.sm,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.md,
-    paddingBottom: spacing.sm,
+    paddingBottom: spacing.xs,
   },
   list: { paddingBottom: spacing.xxl },
   emptyList: { flexGrow: 1 },
