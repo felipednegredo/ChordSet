@@ -119,6 +119,11 @@ export function SongViewerScreen() {
             accessibilityLabel="Adicionar ao repertório"
           />
           <IconButton
+            icon="share-social-outline"
+            accessibilityLabel="Compartilhar cifras"
+            onPress={() => router.push({ pathname: '/song/share', params: { id: song.id } })}
+          />
+          <IconButton
             icon="create-outline"
             onPress={() => router.push({ pathname: '/song/edit', params: { id: song.id } })}
             accessibilityLabel="Editar cifra"

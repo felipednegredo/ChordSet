@@ -32,7 +32,11 @@
         {
           "action": "SEND",
           "category": ["DEFAULT"],
-          "data": [{ "mimeType": "text/plain" }]
+          "data": [
+            {
+              "mimeType": "text/plain"
+            }
+          ]
         }
       ]
     },
@@ -54,7 +58,16 @@
       "expo-font",
       "./plugins/withAndroidReleaseSigning",
       "./plugins/withAndroidVersionCode",
-      "expo-asset"
+      "expo-asset",
+      "expo-sharing",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "O ChordSet usa a câmera para ler QR Codes e fotografar cifras.",
+          "recordAudioAndroid": false,
+          "microphonePermission": "O ChordSet usa o microfone para o afinador e para conferir o ritmo."
+        }
+      ]
     ]
   }
 }

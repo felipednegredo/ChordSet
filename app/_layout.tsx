@@ -97,6 +97,7 @@ function AppStack() {
       <Stack.Screen name="song/[id]" options={{ title: '' }} />
       <Stack.Screen name="stage/[id]" options={{ headerShown: false }} />
       <Stack.Screen name="song/new" options={{ title: 'Nova cifra', presentation: 'modal' }} />
+      <Stack.Screen name="song/share" options={{ title: 'Compartilhar cifras' }} />
       <Stack.Screen name="song/edit" options={{ title: 'Editar cifra', presentation: 'modal' }} />
       <Stack.Screen
         name="song/add-to-repertoire"

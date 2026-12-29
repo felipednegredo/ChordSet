@@ -28,6 +28,7 @@ export interface TrashActions {
 export interface SongRepository extends TrashActions {
   list(query?: SongQuery): Promise<SongSummary[]>;
   getById(id: string): Promise<Song | null>;
+  importCopies(inputs: SongInput[]): Promise<void>;
   create(input: SongInput): Promise<Song>;
   update(id: string, input: SongInput): Promise<Song>;
   setFavorite(id: string, favorite: boolean): Promise<void>;

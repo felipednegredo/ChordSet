@@ -23,7 +23,7 @@ Categoria **Todos os outros tipos de app**. Responda **não** para violência, s
 
 ## Segurança dos dados
 
-**O app coleta dados? Sim.** O ChordSet não tem servidor, mas a leitura de fotos usa o **ML Kit** (`modules/chord-photo`), que envia dados técnicos ao Google. Para o Play, coleta feita por biblioteca conta como coleta do app. Responder "não coleta" deixaria a declaração errada.
+**O app coleta dados? Sim.** O ChordSet não tem servidor, mas a leitura de fotos e QR Codes usa o **ML Kit** (`modules/chord-photo` e `expo-camera`), que envia dados técnicos ao Google. Para o Play, coleta feita por biblioteca conta como coleta do app. Responder "não coleta" deixaria a declaração errada.
 
 | Pergunta                               | Resposta                                                            |
 | -------------------------------------- | ------------------------------------------------------------------- |
@@ -41,17 +41,18 @@ Antes de enviar, compare com a [página do ML Kit sobre este formulário](https:
 O que **não** entra como coleta:
 
 - **Som do microfone, fotos e texto lido**: processados só no aparelho.
+- **QR Code e envio de cifras**. Leitura local com expo-camera. O expo-sharing abre o menu do sistema para enviar o arquivo selecionado, sem acesso direto a Bluetooth ou Wi-Fi.
 - **Cifras, repertórios e ajustes**: ficam no aparelho. Cópia de segurança, compartilhamento e backup do Android são ações ou ajustes da pessoa.
 - **Importação por link**: o app abre a página que a pessoa informou, como um navegador.
 
 ## Permissões
 
-| Permissão                                       | Uso                                                                         | Quando é pedida            |
-| ----------------------------------------------- | --------------------------------------------------------------------------- | -------------------------- |
-| `RECORD_AUDIO`                                  | Afinador, ritmo e treino                                                    | Ao iniciar o microfone     |
-| `CAMERA`                                        | Fotografar uma cifra                                                        | Ao tocar em **Fotografar** |
-| `INTERNET`, `ACCESS_NETWORK_STATE`              | Importar por link; ML Kit                                                   | Não é pedida               |
-| `MODIFY_AUDIO_SETTINGS`, `VIBRATE`, `WAKE_LOCK` | Sessão de áudio do afinador; vibrar quando afinado; incluída por biblioteca | Não é pedida               |
+| Permissão                                       | Uso                                                                         | Quando é pedida           |
+| ----------------------------------------------- | --------------------------------------------------------------------------- | ------------------------- |
+| `RECORD_AUDIO`                                  | Afinador, ritmo e treino                                                    | Ao iniciar o microfone    |
+| `CAMERA`                                        | Fotografar uma cifra ou ler QR Code                                         | Ao fotografar ou escanear |
+| `INTERNET`, `ACCESS_NETWORK_STATE`              | Importar por link; ML Kit                                                   | Não é pedida              |
+| `MODIFY_AUDIO_SETTINGS`, `VIBRATE`, `WAKE_LOCK` | Sessão de áudio do afinador; vibrar quando afinado; incluída por biblioteca | Não é pedida              |
 
 Lista conferida no manifesto final da versão de release. Por causa de `CAMERA` e `RECORD_AUDIO`, o Play não oferece o app a aparelhos sem câmera traseira ou sem microfone.
 

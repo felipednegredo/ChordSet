@@ -70,6 +70,12 @@ export function createSongRepository(db: SQLiteDatabase): SongRepository {
       return row ? mapSong(row) : null;
     },
 
+    async importCopies(inputs) {
+      await db.withTransactionAsync(async () => {
+        for (const input of inputs) await insertSong(db, input);
+      });
+    },
+
     async create(input) {
       return getByIdOrThrow(await insertSong(db, input));
     },
