@@ -15,8 +15,10 @@ export function analyze(samples: Float32Array, rate: number, a4: number, target:
     if (Math.abs(samples[i]) >= 0.985) clipped++;
     window[i] = samples[i] * (0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (samples.length - 1)));
   }
-  if (energy / samples.length < 0.000015 || clipped / samples.length > 0.005)
-    return { correct: null, clarity: null };
+  if (!samples.length || energy / samples.length < 0.000015)
+    return { correct: null, clarity: null, hint: 'Som baixo. Aproxime o instrumento do microfone.' };
+  if (clipped / samples.length > 0.005)
+    return { correct: null, clarity: null, hint: 'Som saturado. Afaste o instrumento do microfone.' };
   if (target.midi !== undefined) {
     const pitch = detectPitchYin(samples, { sampleRate: rate });
     if (!pitch) return { correct: null, clarity: null };

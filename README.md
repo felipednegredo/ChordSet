@@ -258,3 +258,12 @@ Abra a cifra e toque em **Aprender**, na barra inferior. Use **Acordes** para to
 No metrônomo visual, o valor de cada entrada indica quantos pulsos esperar até a próxima. Em `2/1`, a nota soa por um pulso e o segundo é pausa. Você também pode marcar entradas e o fim do trecho por toque. Para incluir uma referência permanente no texto da cifra, use `{practice_beats_1: 2/1 2 4}` (primeiro trecho com acordes), `{tempo: 80}` e, opcionalmente, `{practice_notes: C4 D4 E4}`. O espaço entre palavras da letra não determina duração.
 
 A nota final é a média das dimensões avaliadas: acerto, entrada no pulso, sustentação com duração indicada e periodicidade no treino de notas individuais. A clareza é uma estimativa acústica. Toque sozinho, em afinação padrão para os diagramas. A janela de análise precisa de cerca de 100 ms de som.
+
+#### Histórico e ofensiva
+
+Em **Aprender**, toque na chama para conferir a semana, o recorde e até 20 resultados recentes da cifra. Os dados ficam no SQLite deste aparelho e não entram na exportação de cifras. Nenhum áudio é salvo.
+
+- Concluir uma rodada com pelo menos uma entrada avaliada conta um dia de prática, independentemente da nota. Encerrar antes do fim ou obter apenas leituras inconclusivas não conta.
+- A ofensiva é comum a todas as músicas e usa a data local ao terminar. A cada sete dias praticados, o app repõe uma proteção (máximo de uma). Ela cobre uma falta sem aumentar a sequência.
+- A série opcional tem três rodadas com seis segundos de intervalo. Pause a contagem para retomar manualmente. Abaixo de 80% de entradas avaliadas, a série para para você conferir o som.
+- Com metrônomo, a próxima rodada sobe 5 BPM (até 240) se todas as entradas forem avaliadas e cada indicador atingir 85%. No modo livre o exercício continua sem metrônomo. A série não altera o andamento salvo na cifra.

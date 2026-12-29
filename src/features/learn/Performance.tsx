@@ -13,19 +13,14 @@ import { ChordDiagram } from '../songs/components/ChordDiagram';
 import { StreamClock } from '../rhythm/streamClock';
 import { decodePcm } from '../tuner/pcm';
 import { AttackListener, analyze } from './listener';
-import type { Target, Timing, Take } from './exercise';
-
-export interface Run {
-  targets: Target[];
-  timing: Timing[] | null;
-  bpm: number;
-}
+import type { Take } from './exercise';
+import type { Run } from './progress';
 interface Props {
   run: Run;
   instrument: ChordInstrumentId;
   left: boolean;
   a4: number;
-  onFinish: (takes: (Take | undefined)[]) => void;
+  onFinish: (takes: (Take | undefined)[], completed: boolean) => void;
   onCancel: () => void;
 }
 export function Performance({ run, instrument, left, a4, onFinish, onCancel }: Props) {
@@ -53,6 +48,7 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
   const clock = useRef(new StreamClock());
   const listener = useRef<AttackListener | null>(null);
   const results = useRef<(Take | undefined)[]>([]);
+  const finishEarly = useRef<() => void>(() => undefined);
   const onBuffer = useCallback((b: AudioStreamBuffer) => {
     if (!listener.current) return;
     const samples = decodePcm(b.data, 'float32', b.channels);
@@ -67,14 +63,15 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
     let cursor = 0,
       last = -1,
       origin = Infinity;
-    const finish = () => {
+    const finish = (completed = true) => {
       if (!active || !listener.current) return;
       const ending = listener.current;
       listener.current = null;
       ending.finish();
       clearInterval(timer);
-      onFinish([...results.current]);
+      onFinish([...results.current], completed);
     };
+    finishEarly.current = () => finish(false);
     const start = async () => {
       try {
         const permission = await requestRecordingPermissionsAsync();
@@ -104,7 +101,8 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
             const result = analyze(samples, rate, a4, targets[index]);
             if (result.correct === null) {
               results.current[index] ??= { at, end: at, ...result };
-              setMessage('Som inconclusivo. Aproxime o instrumento e repita.');
+              setFeedback(null);
+              setMessage(result.hint ?? 'Som inconclusivo. Toque sozinho e repita.');
               return;
             }
             results.current[index] = { at, end: at, ...result };
@@ -275,14 +273,7 @@ export function Performance({ run, instrument, left, a4, onFinish, onCancel }: P
         </View>
       )}
       {ready && !error && (
-        <Button
-          label="Ver resultado"
-          variant="secondary"
-          onPress={() => {
-            listener.current?.finish();
-            onFinish([...results.current]);
-          }}
-        />
+        <Button label="Encerrar e ver parcial" variant="secondary" onPress={() => finishEarly.current()} />
       )}
       <Button label="Voltar ao treino" variant="ghost" onPress={onCancel} />
     </View>
