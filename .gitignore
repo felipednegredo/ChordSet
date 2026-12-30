@@ -47,3 +47,6 @@ eas-build.json
 coverage/
 *.keystore
 keystore.base64.txt
+
+credentials.json
+*.keystore

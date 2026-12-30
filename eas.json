@@ -28,6 +28,7 @@
     "production": {
       "extends": "base",
       "distribution": "store",
+      "credentialsSource": "remote",
       "autoIncrement": true,
       "android": {
         "buildType": "app-bundle"
